@@ -12,6 +12,8 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
+#include <algorithm>
+#include <cctype>
 
 void framebuffer_size_callback(GLFWwindow *window, int width, int height)
 {
@@ -44,11 +46,17 @@ out vec4 FragColor;
 in vec3 Normal;
 in vec3 WorldPos;
 
-// PBR Material Parameters
+// Base PBR Material Parameters
 uniform vec3 albedo;
 uniform float metallic;
 uniform float roughness;
 uniform float ao;
+
+// Automotive Extensions
+uniform float clearcoat;
+uniform float clearcoatRoughness;
+uniform float opacity;
+uniform int isGlass;
 
 // IBL Maps
 uniform samplerCube irradianceMap;
@@ -62,85 +70,131 @@ uniform vec3 camPos;
 
 const float PI = 3.14159265359;
 
-float DistributionGGX(vec3 N, vec3 H, float roughness) {
-    float a = roughness * roughness;
+float DistributionGGX(vec3 N, vec3 H, float rough) {
+    float a = rough * rough;
     float a2 = a * a;
     float NdotH = max(dot(N, H), 0.0);
-    float NdotH2 = NdotH * NdotH;
-    float denom = (NdotH2 * (a2 - 1.0) + 1.0);
-    denom = PI * denom * denom;
-    return a2 / denom;
+    float denom = (NdotH * NdotH * (a2 - 1.0) + 1.0);
+    return a2 / (PI * denom * denom + 0.0001);
 }
 
-float GeometrySchlickGGX(float NdotV, float roughness) {
-    float r = (roughness + 1.0);
+float GeometrySchlickGGX(float NdotV, float rough) {
+    float r = (rough + 1.0);
     float k = (r * r) / 8.0;
-    return NdotV / (NdotV * (1.0 - k) + k);
+    return NdotV / (NdotV * (1.0 - k) + k + 0.0001);
 }
 
-float GeometrySmith(vec3 N, vec3 V, vec3 L, float roughness) {
-    float NdotV = max(dot(N, V), 0.0);
-    float NdotL = max(dot(N, L), 0.0);
-    return GeometrySchlickGGX(NdotV, roughness) * GeometrySchlickGGX(NdotL, roughness);
+float GeometrySmith(vec3 N, vec3 V, vec3 L, float rough) {
+    return GeometrySchlickGGX(max(dot(N, V), 0.0), rough) *
+           GeometrySchlickGGX(max(dot(N, L), 0.0), rough);
 }
 
 vec3 FresnelSchlick(float cosTheta, vec3 F0) {
     return F0 + (1.0 - F0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
 }
 
-vec3 FresnelSchlickRoughness(float cosTheta, vec3 F0, float roughness) {
-    return F0 + (max(vec3(1.0 - roughness), F0) - F0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
+vec3 FresnelSchlickRoughness(float cosTheta, vec3 F0, float rough) {
+    return F0 + (max(vec3(1.0 - rough), F0) - F0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
 }
 
 void main() {
     vec3 N = normalize(Normal);
+    // Flip normals on back-facing single-sided glass meshes
+    if (isGlass == 1 && !gl_FrontFacing) {
+        N = -N;
+    }
+
     vec3 V = normalize(camPos - WorldPos);
     vec3 R = reflect(-V, N);
+    float NdotV = max(dot(N, V), 0.001);
 
-    vec3 F0 = vec3(0.04);
-    F0 = mix(F0, albedo, metallic);
+    const float MAX_REFLECTION_LOD = 4.0;
 
-    // 1. Direct Point Light Radiance
+    // ==================== GLASS SHADER PATH ====================
+    if (isGlass == 1) {
+        vec3 F_glass = FresnelSchlick(NdotV, vec3(0.04));
+
+        // Sharp environment reflection + Snell refraction (IOR ~ 1.52)
+        vec3 reflectColor = textureLod(prefilterMap, R, 0.0).rgb;
+        vec3 T = refract(-V, N, 1.0 / 1.52);
+        if (length(T) < 0.001) T = R; // Total internal reflection fallback
+        vec3 refractColor = textureLod(prefilterMap, T, 0.25).rgb * albedo;
+
+        // Sharp direct specular glint on windshield
+        vec3 L = normalize(lightPos - WorldPos);
+        vec3 H = normalize(V + L);
+        float dist = length(lightPos - WorldPos);
+        vec3 radiance = lightColor / (dist * dist);
+        float NdotL = max(dot(N, L), 0.0);
+        float D = DistributionGGX(N, H, 0.02);
+        float G = GeometrySmith(N, V, L, 0.02);
+        vec3 F_dir = FresnelSchlick(max(dot(H, V), 0.0), vec3(0.04));
+        vec3 directSpec = ((D * G * F_dir) / (4.0 * NdotV * NdotL + 0.0001)) * radiance * NdotL;
+
+        vec3 color = mix(refractColor, reflectColor, F_glass.r) + directSpec;
+
+        // Tone mapping + gamma
+        color = color / (color + vec3(1.0));
+        color = pow(color, vec3(1.0 / 2.2));
+
+        // More transparent straight-on, mirror-like at grazing angles
+        float finalAlpha = clamp(opacity + F_glass.r * (1.0 - opacity), 0.0, 1.0);
+        FragColor = vec4(color, finalAlpha);
+        return;
+    }
+
+    // ==================== OPAQUE + CLEAR COAT PBR PATH ====================
+    vec3 F0 = mix(vec3(0.04), albedo, metallic);
+
+    // 1. Direct Point Light (Base Layer + Clear Coat Layer)
     vec3 Lo = vec3(0.0);
     {
         vec3 L = normalize(lightPos - WorldPos);
         vec3 H = normalize(V + L);
-        float distance = length(lightPos - WorldPos);
-        float attenuation = 1.0 / (distance * distance);
-        vec3 radiance = lightColor * attenuation;
+        float dist = length(lightPos - WorldPos);
+        vec3 radiance = lightColor / (dist * dist);
+        float NdotL = max(dot(N, L), 0.0);
 
+        // Base Cook-Torrance BRDF
         float NDF = DistributionGGX(N, H, roughness);
         float G   = GeometrySmith(N, V, L, roughness);
         vec3 F    = FresnelSchlick(max(dot(H, V), 0.0), F0);
 
-        vec3 numerator    = NDF * G * F;
-        float denominator = 4.0 * max(dot(N, V), 0.0) * max(dot(N, L), 0.0) + 0.0001;
-        vec3 specular     = numerator / denominator;
+        vec3 baseSpec = (NDF * G * F) / (4.0 * NdotV * NdotL + 0.0001);
+        vec3 kD = (vec3(1.0) - F) * (1.0 - metallic);
+        vec3 baseBRDF = kD * albedo / PI + baseSpec;
 
-        vec3 kS = F;
-        vec3 kD = (vec3(1.0) - kS) * (1.0 - metallic);
+        // Clear Coat Layer (dielectric IOR 1.5 -> F0 = 0.04)
+        float Dc = DistributionGGX(N, H, clearcoatRoughness);
+        float Gc = GeometrySmith(N, V, L, clearcoatRoughness);
+        float Fc = FresnelSchlick(max(dot(H, V), 0.0), vec3(0.04)).r * clearcoat;
+        float ccSpec = (Dc * Gc * Fc) / (4.0 * NdotV * NdotL + 0.0001);
 
-        float NdotL = max(dot(N, L), 0.0);
-        Lo += (kD * albedo / PI + specular) * radiance * NdotL;
+        // Energy conservation: clear coat absorbs/reflects before light hits base paint
+        Lo += (baseBRDF * (1.0 - Fc) + vec3(ccSpec)) * radiance * NdotL;
     }
 
-    // 2. Image-Based Lighting (Diffuse + Specular Split-Sum)
-    vec3 F_ibl = FresnelSchlickRoughness(max(dot(N, V), 0.0), F0, roughness);
-    vec3 kS_ibl = F_ibl;
-    vec3 kD_ibl = (1.0 - kS_ibl) * (1.0 - metallic);
-
+    // 2. Image-Based Lighting (Base Layer)
+    vec3 F_ibl = FresnelSchlickRoughness(NdotV, F0, roughness);
+    vec3 kD_ibl = (1.0 - F_ibl) * (1.0 - metallic);
     vec3 irradiance = texture(irradianceMap, N).rgb;
-    vec3 diffuse    = irradiance * albedo;
+    vec3 diffuse = irradiance * albedo;
 
-    const float MAX_REFLECTION_LOD = 4.0;
     vec3 prefilteredColor = textureLod(prefilterMap, R, roughness * MAX_REFLECTION_LOD).rgb;
-    vec2 brdf = texture(brdfLUT, vec2(max(dot(N, V), 0.0), roughness)).rg;
-    vec3 specular_ibl = prefilteredColor * (F_ibl * brdf.x + brdf.y);
+    vec2 brdf = texture(brdfLUT, vec2(NdotV, roughness)).rg;
+    vec3 baseSpecIBL = prefilteredColor * (F_ibl * brdf.x + brdf.y);
+    vec3 baseAmbient = (kD_ibl * diffuse + baseSpecIBL) * ao;
 
-    vec3 ambient = (kD_ibl * diffuse + specular_ibl) * ao;
+    // 3. Image-Based Lighting (Clear Coat Layer)
+    vec3 F_cc_ibl = FresnelSchlickRoughness(NdotV, vec3(0.04), clearcoatRoughness);
+    vec3 ccPrefiltered = textureLod(prefilterMap, R, clearcoatRoughness * MAX_REFLECTION_LOD).rgb;
+    vec2 ccBrdf = texture(brdfLUT, vec2(NdotV, clearcoatRoughness)).rg;
+    vec3 ccSpecIBL = clearcoat * ccPrefiltered * (F_cc_ibl * ccBrdf.x + ccBrdf.y);
+
+    vec3 ambient = baseAmbient * (1.0 - F_cc_ibl * clearcoat) + ccSpecIBL * ao;
     vec3 color = ambient + Lo;
 
-    // 3. HDR Tone Mapping and Gamma Correction
+    // 4. HDR Tone Mapping and Gamma Correction
     color = color / (color + vec3(1.0));
     color = pow(color, vec3(1.0 / 2.2));
 
@@ -370,11 +424,135 @@ void main() {
 }
 )";
 
+struct Material
+{
+    std::string name;
+    glm::vec3 albedo = glm::vec3(0.5f);
+    float metallic = 0.0f;
+    float roughness = 0.5f;
+    float ao = 1.0f;
+    float clearcoat = 0.0f;
+    float clearcoatRough = 0.04f;
+    float opacity = 1.0f;
+    bool isGlass = false;
+};
+
+struct Mesh
+{
+    unsigned int VAO = 0;
+    unsigned int VBO = 0;
+    int vertexCount = 0;
+    Material mat;
+};
+
+std::string toLower(std::string s)
+{
+    std::transform(s.begin(), s.end(), s.begin(),
+                   [](unsigned char c)
+                   { return static_cast<char>(std::tolower(c)); });
+    return s;
+}
+
+bool containsAny(const std::string &str, const std::vector<std::string> &keywords)
+{
+    for (const auto &k : keywords)
+        if (str.find(k) != std::string::npos)
+            return true;
+    return false;
+}
+
+Material classifyMaterial(aiMaterial *aiMat)
+{
+    Material mat;
+    aiString rawName;
+    aiMat->Get(AI_MATKEY_NAME, rawName);
+    mat.name = rawName.C_Str();
+    std::string lower = toLower(mat.name);
+
+    // Read base diffuse color and opacity from the .mtl file
+    aiColor3D kd(0.5f, 0.5f, 0.5f);
+    aiMat->Get(AI_MATKEY_COLOR_DIFFUSE, kd);
+    // Convert sRGB color from .mtl into linear space for PBR
+    glm::vec3 mtlColor(
+        std::pow(std::clamp(kd.r, 0.0f, 1.0f), 2.2f),
+        std::pow(std::clamp(kd.g, 0.0f, 1.0f), 2.2f),
+        std::pow(std::clamp(kd.b, 0.0f, 1.0f), 2.2f));
+
+    float aiOpacity = 1.0f;
+    aiMat->Get(AI_MATKEY_OPACITY, aiOpacity);
+
+    std::string category = "Default";
+
+    if (containsAny(lower, {"glass", "window", "windshield", "lens", "headlight_glass", "transparent"}) || aiOpacity < 0.95f)
+    {
+        category = "Glass";
+        mat.albedo = glm::vec3(0.06f, 0.09f, 0.11f); // Subtle automotive tint
+        mat.metallic = 0.0f;
+        mat.roughness = 0.02f;
+        mat.opacity = 0.28f;
+        mat.isGlass = true;
+    }
+    else if (containsAny(lower, {"tire", "tyre", "rubber"}))
+    {
+        category = "Rubber";
+        mat.albedo = glm::vec3(0.025f, 0.025f, 0.028f);
+        mat.metallic = 0.0f;
+        mat.roughness = 0.80f;
+        mat.clearcoat = 0.0f;
+    }
+    else if (containsAny(lower, {"chrome", "metal", "rim", "wheel", "exhaust", "disc", "rotor", "steel", "alum", "silver"}))
+    {
+        category = "Chrome/Metal";
+        mat.albedo = glm::vec3(0.85f, 0.86f, 0.88f);
+        mat.metallic = 0.96f;
+        mat.roughness = 0.14f;
+        mat.clearcoat = 0.0f;
+    }
+    else if (containsAny(lower, {"carbon"}))
+    {
+        category = "Carbon Fiber";
+        mat.albedo = glm::vec3(0.04f, 0.04f, 0.045f);
+        mat.metallic = 0.15f;
+        mat.roughness = 0.35f;
+        mat.clearcoat = 0.8f;
+        mat.clearcoatRough = 0.06f;
+    }
+    else if (containsAny(lower, {"paint", "body", "carpaint", "chassis", "exterior", "coat", "shell", "livery", "red", "blue", "yellow"}))
+    {
+        category = "Car Paint (Clear Coat)";
+        mat.albedo = glm::vec3(0.65f, 0.02f, 0.02f); // Deep metallic crimson (swap for mtlColor to keep original)
+        mat.metallic = 0.80f;
+        mat.roughness = 0.28f; // Slightly rougher metallic flake base layer
+        mat.clearcoat = 1.0f;  // Glossy dielectric lacquer on top
+        mat.clearcoatRough = 0.04f;
+    }
+    else if (containsAny(lower, {"interior", "plastic", "trim", "grille", "grill", "seat", "matte", "black", "dash", "vent"}))
+    {
+        category = "Trim/Interior";
+        mat.albedo = glm::vec3(0.04f, 0.04f, 0.04f);
+        mat.metallic = 0.05f;
+        mat.roughness = 0.55f;
+        mat.clearcoat = 0.0f;
+    }
+    else
+    {
+        mat.albedo = mtlColor;
+        mat.metallic = 0.2f;
+        mat.roughness = 0.4f;
+        mat.clearcoat = 0.0f;
+    }
+
+    std::cout << "[Material] \"" << mat.name << "\" -> " << category << std::endl;
+    return mat;
+}
+
 // ==================== HELPERS ====================
-bool loadModel(const std::string &path, unsigned int &VAO, unsigned int &VBO, int &vertexCount)
+bool loadModel(const std::string &path, std::vector<Mesh> &outMeshes)
 {
     Assimp::Importer importer;
-    const aiScene *scene = importer.ReadFile(path, aiProcess_Triangulate | aiProcess_JoinIdenticalVertices);
+    const aiScene *scene = importer.ReadFile(
+        path,
+        aiProcess_Triangulate | aiProcess_JoinIdenticalVertices | aiProcess_GenSmoothNormals);
 
     if (!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE || !scene->mRootNode)
     {
@@ -382,27 +560,28 @@ bool loadModel(const std::string &path, unsigned int &VAO, unsigned int &VBO, in
         return false;
     }
 
-    std::vector<float> vertices;
-
     for (unsigned int i = 0; i < scene->mNumMeshes; i++)
     {
-        aiMesh *mesh = scene->mMeshes[i];
-        for (unsigned int f = 0; f < mesh->mNumFaces; f++)
+        aiMesh *aiM = scene->mMeshes[i];
+        std::vector<float> vertices;
+        vertices.reserve(aiM->mNumFaces * 3 * 6);
+
+        for (unsigned int f = 0; f < aiM->mNumFaces; f++)
         {
-            aiFace face = mesh->mFaces[f];
+            aiFace face = aiM->mFaces[f];
             for (unsigned int j = 0; j < face.mNumIndices; j++)
             {
                 unsigned int index = face.mIndices[j];
 
-                vertices.push_back(mesh->mVertices[index].x);
-                vertices.push_back(mesh->mVertices[index].y);
-                vertices.push_back(mesh->mVertices[index].z);
+                vertices.push_back(aiM->mVertices[index].x);
+                vertices.push_back(aiM->mVertices[index].y);
+                vertices.push_back(aiM->mVertices[index].z);
 
-                if (mesh->HasNormals())
+                if (aiM->HasNormals())
                 {
-                    vertices.push_back(mesh->mNormals[index].x);
-                    vertices.push_back(mesh->mNormals[index].y);
-                    vertices.push_back(mesh->mNormals[index].z);
+                    vertices.push_back(aiM->mNormals[index].x);
+                    vertices.push_back(aiM->mNormals[index].y);
+                    vertices.push_back(aiM->mNormals[index].z);
                 }
                 else
                 {
@@ -412,25 +591,33 @@ bool loadModel(const std::string &path, unsigned int &VAO, unsigned int &VBO, in
                 }
             }
         }
+
+        if (vertices.empty())
+            continue;
+
+        Mesh mesh;
+        mesh.vertexCount = static_cast<int>(vertices.size() / 6);
+        mesh.mat = classifyMaterial(scene->mMaterials[aiM->mMaterialIndex]);
+
+        glGenVertexArrays(1, &mesh.VAO);
+        glGenBuffers(1, &mesh.VBO);
+
+        glBindVertexArray(mesh.VAO);
+        glBindBuffer(GL_ARRAY_BUFFER, mesh.VBO);
+        glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(float), vertices.data(), GL_STATIC_DRAW);
+
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void *)0);
+        glEnableVertexAttribArray(0);
+
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void *)(3 * sizeof(float)));
+        glEnableVertexAttribArray(1);
+
+        outMeshes.push_back(mesh);
     }
 
-    // 6 floats per vertex (3 position + 3 normal)
-    vertexCount = static_cast<int>(vertices.size() / 6);
-
-    glGenVertexArrays(1, &VAO);
-    glGenBuffers(1, &VBO);
-
-    glBindVertexArray(VAO);
-    glBindBuffer(GL_ARRAY_BUFFER, VBO);
-    glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(float), vertices.data(), GL_STATIC_DRAW);
-
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void *)0);
-    glEnableVertexAttribArray(0);
-
-    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void *)(3 * sizeof(float)));
-    glEnableVertexAttribArray(1);
-
-    return true;
+    glBindVertexArray(0);
+    std::cout << "Loaded " << outMeshes.size() << " sub-meshes." << std::endl;
+    return !outMeshes.empty();
 }
 
 unsigned int createShaderProgram(const char *vertSrc, const char *fragSrc)
@@ -446,7 +633,8 @@ unsigned int createShaderProgram(const char *vertSrc, const char *fragSrc)
         if (!success)
         {
             glGetShaderInfoLog(shader, 1024, NULL, infoLog);
-            std::cout << "Shader Compile Error:\n" << infoLog << std::endl;
+            std::cout << "Shader Compile Error:\n"
+                      << infoLog << std::endl;
         }
         return shader;
     };
@@ -464,7 +652,8 @@ unsigned int createShaderProgram(const char *vertSrc, const char *fragSrc)
     if (!success)
     {
         glGetProgramInfoLog(prog, 1024, NULL, infoLog);
-        std::cout << "Shader Link Error:\n" << infoLog << std::endl;
+        std::cout << "Shader Link Error:\n"
+                  << infoLog << std::endl;
     }
 
     glDeleteShader(vert);
@@ -478,19 +667,18 @@ void renderCube()
     if (cubeVAO == 0)
     {
         float vertices[] = {
-            -1.0f, -1.0f, -1.0f,  1.0f,  1.0f, -1.0f,  1.0f, -1.0f, -1.0f,
-             1.0f,  1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f,  1.0f, -1.0f,
-            -1.0f, -1.0f,  1.0f,  1.0f, -1.0f,  1.0f,  1.0f,  1.0f,  1.0f,
-             1.0f,  1.0f,  1.0f, -1.0f,  1.0f,  1.0f, -1.0f, -1.0f,  1.0f,
-            -1.0f,  1.0f,  1.0f, -1.0f,  1.0f, -1.0f, -1.0f, -1.0f, -1.0f,
-            -1.0f, -1.0f, -1.0f, -1.0f, -1.0f,  1.0f, -1.0f,  1.0f,  1.0f,
-             1.0f,  1.0f,  1.0f,  1.0f, -1.0f, -1.0f,  1.0f,  1.0f, -1.0f,
-             1.0f, -1.0f, -1.0f,  1.0f,  1.0f,  1.0f,  1.0f, -1.0f,  1.0f,
-            -1.0f, -1.0f, -1.0f,  1.0f, -1.0f, -1.0f,  1.0f, -1.0f,  1.0f,
-             1.0f, -1.0f,  1.0f, -1.0f, -1.0f,  1.0f, -1.0f, -1.0f, -1.0f,
-            -1.0f,  1.0f, -1.0f,  1.0f,  1.0f,  1.0f,  1.0f,  1.0f, -1.0f,
-             1.0f,  1.0f,  1.0f, -1.0f,  1.0f, -1.0f, -1.0f,  1.0f,  1.0f
-        };
+            -1.0f, -1.0f, -1.0f, 1.0f, 1.0f, -1.0f, 1.0f, -1.0f, -1.0f,
+            1.0f, 1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, 1.0f, -1.0f,
+            -1.0f, -1.0f, 1.0f, 1.0f, -1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+            1.0f, 1.0f, 1.0f, -1.0f, 1.0f, 1.0f, -1.0f, -1.0f, 1.0f,
+            -1.0f, 1.0f, 1.0f, -1.0f, 1.0f, -1.0f, -1.0f, -1.0f, -1.0f,
+            -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, 1.0f, -1.0f, 1.0f, 1.0f,
+            1.0f, 1.0f, 1.0f, 1.0f, -1.0f, -1.0f, 1.0f, 1.0f, -1.0f,
+            1.0f, -1.0f, -1.0f, 1.0f, 1.0f, 1.0f, 1.0f, -1.0f, 1.0f,
+            -1.0f, -1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 1.0f, -1.0f, 1.0f,
+            1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 1.0f, -1.0f, -1.0f, -1.0f,
+            -1.0f, 1.0f, -1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, -1.0f,
+            1.0f, 1.0f, 1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 1.0f, 1.0f};
         glGenVertexArrays(1, &cubeVAO);
         glGenBuffers(1, &cubeVBO);
         glBindVertexArray(cubeVAO);
@@ -510,10 +698,26 @@ void renderQuad()
     if (quadVAO == 0)
     {
         float quadVertices[] = {
-            -1.0f,  1.0f, 0.0f, 0.0f, 1.0f,
-            -1.0f, -1.0f, 0.0f, 0.0f, 0.0f,
-             1.0f,  1.0f, 0.0f, 1.0f, 1.0f,
-             1.0f, -1.0f, 0.0f, 1.0f, 0.0f,
+            -1.0f,
+            1.0f,
+            0.0f,
+            0.0f,
+            1.0f,
+            -1.0f,
+            -1.0f,
+            0.0f,
+            0.0f,
+            0.0f,
+            1.0f,
+            1.0f,
+            0.0f,
+            1.0f,
+            1.0f,
+            1.0f,
+            -1.0f,
+            0.0f,
+            1.0f,
+            0.0f,
         };
         glGenVertexArrays(1, &quadVAO);
         glGenBuffers(1, &quadVBO);
@@ -559,24 +763,22 @@ int main()
     glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
 
     // Load 3D Car Model
-    unsigned int VBO, VAO;
-    int vertexCount = 0;
-
-    // if (!loadModel("D:/PhotorealisticRenderer/assets/models/nissan/Nissan S30.obj", VAO, VBO, vertexCount))
-    // if (!loadModel("D:/PhotorealisticRenderer/assets/models/mclaren/McLaren F1 1993 by Alex.Ka.obj", VAO, VBO, vertexCount))
-    // if (!loadModel("D:/PhotorealisticRenderer/assets/models/porshe_992_gt3_cup/porsche_922_gt3_cup_lq.obj", VAO, VBO, vertexCount))
-    if (!loadModel("D:/PhotorealisticRenderer/assets/models/porshe_992_gt3_cup/porsche_922_gt3_cup.obj", VAO, VBO, vertexCount))
+    std::vector<Mesh> carMeshes;
+    //if (!loadModel("D:/PhotorealisticRenderer/assets/models/mclaren/McLaren F1 1993 by Alex.Ka.obj", carMeshes))
+    //if (!loadModel("D:/PhotorealisticRenderer/assets/models/nissan/Nissan S30.obj", carMeshes))
+    if (!loadModel("D:/PhotorealisticRenderer/assets/models/porshe_992_gt3_cup/porsche_922_gt3_cup.obj", carMeshes))
     {
         std::cout << "Failed to load 3D model!" << std::endl;
         return -1;
     }
+    
 
     // Compile all shaders once
-    unsigned int shaderProgram    = createShaderProgram(vertexShaderSource, fragmentShaderSource);
-    unsigned int equirectShader   = createShaderProgram(cubemapVertSrc, equirectFragSrc);
+    unsigned int shaderProgram = createShaderProgram(vertexShaderSource, fragmentShaderSource);
+    unsigned int equirectShader = createShaderProgram(cubemapVertSrc, equirectFragSrc);
     unsigned int irradianceShader = createShaderProgram(cubemapVertSrc, irradianceFragSrc);
-    unsigned int prefilterShader  = createShaderProgram(cubemapVertSrc, prefilterFragSrc);
-    unsigned int brdfShader       = createShaderProgram(brdfVertSrc, brdfFragSrc);
+    unsigned int prefilterShader = createShaderProgram(cubemapVertSrc, prefilterFragSrc);
+    unsigned int brdfShader = createShaderProgram(brdfVertSrc, brdfFragSrc);
     unsigned int backgroundShader = createShaderProgram(backgroundVertSrc, backgroundFragSrc);
 
     // 1. Load HDR Equirectangular Environment Map
@@ -609,13 +811,12 @@ int main()
 
     glm::mat4 captureProjection = glm::perspective(glm::radians(90.0f), 1.0f, 0.1f, 10.0f);
     glm::mat4 captureViews[] = {
-        glm::lookAt(glm::vec3(0), glm::vec3( 1,  0,  0), glm::vec3(0, -1,  0)),
-        glm::lookAt(glm::vec3(0), glm::vec3(-1,  0,  0), glm::vec3(0, -1,  0)),
-        glm::lookAt(glm::vec3(0), glm::vec3( 0,  1,  0), glm::vec3(0,  0,  1)),
-        glm::lookAt(glm::vec3(0), glm::vec3( 0, -1,  0), glm::vec3(0,  0, -1)),
-        glm::lookAt(glm::vec3(0), glm::vec3( 0,  0,  1), glm::vec3(0, -1,  0)),
-        glm::lookAt(glm::vec3(0), glm::vec3( 0,  0, -1), glm::vec3(0, -1,  0))
-    };
+        glm::lookAt(glm::vec3(0), glm::vec3(1, 0, 0), glm::vec3(0, -1, 0)),
+        glm::lookAt(glm::vec3(0), glm::vec3(-1, 0, 0), glm::vec3(0, -1, 0)),
+        glm::lookAt(glm::vec3(0), glm::vec3(0, 1, 0), glm::vec3(0, 0, 1)),
+        glm::lookAt(glm::vec3(0), glm::vec3(0, -1, 0), glm::vec3(0, 0, -1)),
+        glm::lookAt(glm::vec3(0), glm::vec3(0, 0, 1), glm::vec3(0, -1, 0)),
+        glm::lookAt(glm::vec3(0), glm::vec3(0, 0, -1), glm::vec3(0, -1, 0))};
 
     // 2. Equirectangular -> 512x512 Environment Cubemap
     unsigned int envCubemap;
@@ -765,17 +966,28 @@ int main()
         model = glm::rotate(model, (float)glfwGetTime() * 0.5f, glm::vec3(0.0f, 1.0f, 0.0f));
 
         // 1. Render Car with PBR + IBL
+        // Helper lambda to bind a mesh's material uniforms and draw it
+        auto drawMesh = [&](const Mesh &mesh)
+        {
+            glUniform3fv(glGetUniformLocation(shaderProgram, "albedo"), 1, glm::value_ptr(mesh.mat.albedo));
+            glUniform1f(glGetUniformLocation(shaderProgram, "metallic"), mesh.mat.metallic);
+            glUniform1f(glGetUniformLocation(shaderProgram, "roughness"), mesh.mat.roughness);
+            glUniform1f(glGetUniformLocation(shaderProgram, "ao"), mesh.mat.ao);
+            glUniform1f(glGetUniformLocation(shaderProgram, "clearcoat"), mesh.mat.clearcoat);
+            glUniform1f(glGetUniformLocation(shaderProgram, "clearcoatRoughness"), mesh.mat.clearcoatRough);
+            glUniform1f(glGetUniformLocation(shaderProgram, "opacity"), mesh.mat.opacity);
+            glUniform1i(glGetUniformLocation(shaderProgram, "isGlass"), mesh.mat.isGlass ? 1 : 0);
+
+            glBindVertexArray(mesh.VAO);
+            glDrawArrays(GL_TRIANGLES, 0, mesh.vertexCount);
+        };
+
+        // Shared PBR shader setup
         glUseProgram(shaderProgram);
         glUniformMatrix4fv(glGetUniformLocation(shaderProgram, "model"), 1, GL_FALSE, glm::value_ptr(model));
         glUniformMatrix4fv(glGetUniformLocation(shaderProgram, "view"), 1, GL_FALSE, glm::value_ptr(view));
         glUniformMatrix4fv(glGetUniformLocation(shaderProgram, "projection"), 1, GL_FALSE, glm::value_ptr(projection));
-
         glUniform3fv(glGetUniformLocation(shaderProgram, "camPos"), 1, glm::value_ptr(cameraPos));
-        glUniform3f(glGetUniformLocation(shaderProgram, "albedo"), 0.8f, 0.05f, 0.05f);
-        glUniform1f(glGetUniformLocation(shaderProgram, "metallic"), 0.85f);
-        glUniform1f(glGetUniformLocation(shaderProgram, "roughness"), 0.15f);
-        glUniform1f(glGetUniformLocation(shaderProgram, "ao"), 1.0f);
-
         glUniform3f(glGetUniformLocation(shaderProgram, "lightPos"), 0.0f, 5.0f, 5.0f);
         glUniform3f(glGetUniformLocation(shaderProgram, "lightColor"), 300.0f, 300.0f, 300.0f);
 
@@ -786,16 +998,45 @@ int main()
         glActiveTexture(GL_TEXTURE2);
         glBindTexture(GL_TEXTURE_2D, brdfLUTTexture);
 
-        glBindVertexArray(VAO);
-        glDrawArrays(GL_TRIANGLES, 0, vertexCount);
+        // PASS 1: Draw all opaque meshes (body paint, tires, rims, interior)
+        glDisable(GL_BLEND);
+        glDepthMask(GL_TRUE);
+        for (const auto &mesh : carMeshes)
+        {
+            if (!mesh.mat.isGlass)
+                drawMesh(mesh);
+        }
 
-        // 2. Render Skybox Background
+        // PASS 2: Draw Skybox behind opaque geometry
+        glDepthMask(GL_FALSE);
         glUseProgram(backgroundShader);
         glUniformMatrix4fv(glGetUniformLocation(backgroundShader, "view"), 1, GL_FALSE, glm::value_ptr(view));
         glUniformMatrix4fv(glGetUniformLocation(backgroundShader, "projection"), 1, GL_FALSE, glm::value_ptr(projection));
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_CUBE_MAP, envCubemap);
         renderCube();
+
+        // PASS 3: Draw transparent glass meshes over interior + skybox
+        glUseProgram(shaderProgram);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_CUBE_MAP, irradianceMap);
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_CUBE_MAP, prefilterMap);
+        glActiveTexture(GL_TEXTURE2);
+        glBindTexture(GL_TEXTURE_2D, brdfLUTTexture);
+
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        for (const auto &mesh : carMeshes)
+        {
+            if (mesh.mat.isGlass)
+                drawMesh(mesh);
+        }
+
+        // CRITICAL: Restore depth writes before the next frame's glClear
+        glDisable(GL_BLEND);
+        glDepthMask(GL_TRUE);
+        
 
         glfwSwapBuffers(window);
         glfwPollEvents();
