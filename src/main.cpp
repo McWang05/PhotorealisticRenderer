@@ -14,19 +14,99 @@
 #include <glm/gtc/type_ptr.hpp>
 #include <algorithm>
 #include <cctype>
+#include <filesystem>
+#include <unordered_map>
+#include <limits>
+
+// ==================== ORBIT CAMERA STATE ====================
+int g_scrWidth = 1280;
+int g_scrHeight = 720;
+
+float camYaw = 90.0f;   // Horizontal angle (degrees)
+float camPitch = 20.0f; // Vertical angle (degrees)
+float camRadius = 5.4f; // Distance from car center
+glm::vec3 camTarget(0.0f, 0.0f, 0.0f);
+
+bool isDragging = false;
+double lastMouseX = 0.0, lastMouseY = 0.0;
+bool autoRotate = true;
+float carAngle = 0.0f;
 
 void framebuffer_size_callback(GLFWwindow *window, int width, int height)
 {
+    g_scrWidth = width;
+    g_scrHeight = height;
     glViewport(0, 0, width, height);
+}
+
+void mouse_button_callback(GLFWwindow *window, int button, int action, int mods)
+{
+    if (button == GLFW_MOUSE_BUTTON_LEFT)
+    {
+        if (action == GLFW_PRESS)
+        {
+            isDragging = true;
+            glfwGetCursorPos(window, &lastMouseX, &lastMouseY);
+        }
+        else if (action == GLFW_RELEASE)
+        {
+            isDragging = false;
+        }
+    }
+}
+
+void cursor_pos_callback(GLFWwindow *window, double xpos, double ypos)
+{
+    if (!isDragging)
+        return;
+
+    float dx = static_cast<float>(xpos - lastMouseX);
+    float dy = static_cast<float>(ypos - lastMouseY);
+    lastMouseX = xpos;
+    lastMouseY = ypos;
+
+    const float sensitivity = 0.3f;
+    camYaw += dx * sensitivity;
+    camPitch = std::clamp(camPitch + dy * sensitivity, 3.0f, 85.0f);
+}
+
+void scroll_callback(GLFWwindow *window, double xoffset, double yoffset)
+{
+    camRadius = std::clamp(camRadius - static_cast<float>(yoffset) * 0.45f, 1.5f, 20.0f);
+}
+
+int g_paintPreset = 0; // 0=default, 1=red, 2=blue, 3=green, 4=yellow, 5=silver
+void key_callback(GLFWwindow *window, int key, int scancode, int action, int mods)
+{
+    if (action != GLFW_PRESS)
+        return;
+
+    if (key == GLFW_KEY_ESCAPE)
+        glfwSetWindowShouldClose(window, true);
+    else if (key == GLFW_KEY_SPACE)
+        autoRotate = !autoRotate;
+    else if (key == GLFW_KEY_R)
+    {
+        camYaw = 90.0f;
+        camPitch = 20.0f;
+        camRadius = 5.4f;
+        carAngle = 0.0f;
+    }
+    else if (key >= GLFW_KEY_1 && key <= GLFW_KEY_5)
+    {
+        g_paintPreset = key - GLFW_KEY_1;
+    }
 }
 
 // ==================== PBR SHADERS ====================
 const char *vertexShaderSource = R"(#version 450 core
 layout (location = 0) in vec3 aPos;
 layout (location = 1) in vec3 aNormal;
+layout (location = 2) in vec2 aTexCoords;
 
 out vec3 Normal;
 out vec3 WorldPos;
+out vec2 TexCoords;
 
 uniform mat4 model;
 uniform mat4 view;
@@ -36,13 +116,16 @@ void main()
 {
     WorldPos = vec3(model * vec4(aPos, 1.0));
     Normal = mat3(transpose(inverse(model))) * aNormal;
+    TexCoords = aTexCoords;
     gl_Position = projection * view * vec4(WorldPos, 1.0);
 }
 )";
 
 const char *fragmentShaderSource = R"(#version 450 core
 out vec4 FragColor;
-
+in vec2 TexCoords;
+uniform sampler2D albedoMap;
+uniform int hasAlbedoMap;
 in vec3 Normal;
 in vec3 WorldPos;
 
@@ -51,6 +134,7 @@ uniform vec3 albedo;
 uniform float metallic;
 uniform float roughness;
 uniform float ao;
+uniform vec3 emissive;
 
 // Automotive Extensions
 uniform float clearcoat;
@@ -97,6 +181,15 @@ vec3 FresnelSchlickRoughness(float cosTheta, vec3 F0, float rough) {
     return F0 + (max(vec3(1.0 - rough), F0) - F0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
 }
 
+vec3 ACESFilm(vec3 x) {
+    const float a = 2.51;
+    const float b = 0.03;
+    const float c = 2.43;
+    const float d = 0.59;
+    const float e = 0.14;
+    return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+}
+
 void main() {
     vec3 N = normalize(Normal);
     // Flip normals on back-facing single-sided glass meshes
@@ -134,7 +227,7 @@ void main() {
         vec3 color = mix(refractColor, reflectColor, F_glass.r) + directSpec;
 
         // Tone mapping + gamma
-        color = color / (color + vec3(1.0));
+        color = ACESFilm(color);
         color = pow(color, vec3(1.0 / 2.2));
 
         // More transparent straight-on, mirror-like at grazing angles
@@ -144,7 +237,14 @@ void main() {
     }
 
     // ==================== OPAQUE + CLEAR COAT PBR PATH ====================
-    vec3 F0 = mix(vec3(0.04), albedo, metallic);
+   vec3 baseAlbedo = albedo;
+    if (hasAlbedoMap == 1) {
+        vec4 texSample = texture(albedoMap, TexCoords);
+        if (texSample.a < 0.1) discard; // Cutout support for mesh grilles/decals
+        baseAlbedo *= texSample.rgb;
+    }
+    vec3 F0 = mix(vec3(0.04), baseAlbedo, metallic);
+    
 
     // 1. Direct Point Light (Base Layer + Clear Coat Layer)
     vec3 Lo = vec3(0.0);
@@ -162,7 +262,7 @@ void main() {
 
         vec3 baseSpec = (NDF * G * F) / (4.0 * NdotV * NdotL + 0.0001);
         vec3 kD = (vec3(1.0) - F) * (1.0 - metallic);
-        vec3 baseBRDF = kD * albedo / PI + baseSpec;
+        vec3 baseBRDF = kD * baseAlbedo / PI + baseSpec;
 
         // Clear Coat Layer (dielectric IOR 1.5 -> F0 = 0.04)
         float Dc = DistributionGGX(N, H, clearcoatRoughness);
@@ -170,7 +270,6 @@ void main() {
         float Fc = FresnelSchlick(max(dot(H, V), 0.0), vec3(0.04)).r * clearcoat;
         float ccSpec = (Dc * Gc * Fc) / (4.0 * NdotV * NdotL + 0.0001);
 
-        // Energy conservation: clear coat absorbs/reflects before light hits base paint
         Lo += (baseBRDF * (1.0 - Fc) + vec3(ccSpec)) * radiance * NdotL;
     }
 
@@ -178,7 +277,7 @@ void main() {
     vec3 F_ibl = FresnelSchlickRoughness(NdotV, F0, roughness);
     vec3 kD_ibl = (1.0 - F_ibl) * (1.0 - metallic);
     vec3 irradiance = texture(irradianceMap, N).rgb;
-    vec3 diffuse = irradiance * albedo;
+    vec3 diffuse = irradiance * baseAlbedo;
 
     vec3 prefilteredColor = textureLod(prefilterMap, R, roughness * MAX_REFLECTION_LOD).rgb;
     vec2 brdf = texture(brdfLUT, vec2(NdotV, roughness)).rg;
@@ -192,10 +291,10 @@ void main() {
     vec3 ccSpecIBL = clearcoat * ccPrefiltered * (F_cc_ibl * ccBrdf.x + ccBrdf.y);
 
     vec3 ambient = baseAmbient * (1.0 - F_cc_ibl * clearcoat) + ccSpecIBL * ao;
-    vec3 color = ambient + Lo;
+    vec3 color = ambient + Lo + emissive;
 
     // 4. HDR Tone Mapping and Gamma Correction
-    color = color / (color + vec3(1.0));
+    color = ACESFilm(color);
     color = pow(color, vec3(1.0 / 2.2));
 
     FragColor = vec4(color, 1.0);
@@ -416,11 +515,103 @@ const char *backgroundFragSrc = R"(#version 450 core
 out vec4 FragColor;
 in vec3 WorldPos;
 uniform samplerCube environmentMap;
+
+vec3 ACESFilm(vec3 x) {
+    const float a = 2.51;
+    const float b = 0.03;
+    const float c = 2.43;
+    const float d = 0.59;
+    const float e = 0.14;
+    return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+}
+
 void main() {
     vec3 envColor = textureLod(environmentMap, WorldPos, 0.0).rgb;
-    envColor = envColor / (envColor + vec3(1.0));
+    envColor = ACESFilm(envColor);
     envColor = pow(envColor, vec3(1.0 / 2.2));
     FragColor = vec4(envColor, 1.0);
+}
+)";
+
+// Depth-only pass for shadow map
+const char *shadowDepthVertSrc = R"(#version 450 core
+layout (location = 0) in vec3 aPos;
+uniform mat4 lightSpaceMatrix;
+uniform mat4 model;
+void main() {
+    gl_Position = lightSpaceMatrix * model * vec4(aPos, 1.0);
+}
+)";
+
+const char *shadowDepthFragSrc = R"(#version 450 core
+void main() {}
+)";
+
+// Transparent shadow-catcher ground plane
+const char *groundVertSrc = R"(#version 450 core
+layout (location = 0) in vec3 aPos;
+out vec3 WorldPos;
+out vec4 LightSpacePos;
+uniform mat4 view;
+uniform mat4 projection;
+uniform mat4 lightSpaceMatrix;
+void main() {
+    WorldPos = aPos;
+    LightSpacePos = lightSpaceMatrix * vec4(aPos, 1.0);
+    gl_Position = projection * view * vec4(aPos, 1.0);
+}
+)";
+
+const char *groundFragSrc = R"(#version 450 core
+out vec4 FragColor;
+in vec3 WorldPos;
+in vec4 LightSpacePos;
+
+uniform sampler2D shadowMap;
+uniform mat4 invCarModel;   // Aligns undercarriage contact AO with the spinning car
+uniform vec2 carHalfExtents; // (halfWidth, halfLength)
+uniform float groundRadius;
+
+float computePCFShadow(vec4 fragPosLightSpace) {
+    vec3 projCoords = fragPosLightSpace.xyz / fragPosLightSpace.w;
+    projCoords = projCoords * 0.5 + 0.5;
+    if (projCoords.z > 1.0 || projCoords.x < 0.0 || projCoords.x > 1.0 ||
+        projCoords.y < 0.0 || projCoords.y > 1.0)
+        return 0.0;
+
+    float currentDepth = projCoords.z;
+    float bias = 0.0025;
+    float shadow = 0.0;
+    vec2 texelSize = 1.0 / textureSize(shadowMap, 0);
+
+    // 5x5 soft PCF kernel
+    for (int x = -2; x <= 2; ++x) {
+        for (int y = -2; y <= 2; ++y) {
+            float pcfDepth = texture(shadowMap, projCoords.xy + vec2(x, y) * texelSize).r;
+            shadow += (currentDepth - bias) > pcfDepth ? 1.0 : 0.0;
+        }
+    }
+    return shadow / 25.0;
+}
+
+void main() {
+    // 1. Real cast shadow from the Porsche silhouette
+    float castShadow = computePCFShadow(LightSpacePos) * 0.58;
+
+    // 2. Soft undercarriage contact ambient occlusion (tracks car rotation)
+    vec3 localPos = (invCarModel * vec4(WorldPos, 1.0)).xyz;
+    vec2 normDist = abs(localPos.xz) / (carHalfExtents * 1.08);
+    float boxDist = length(max(normDist - vec2(0.55), 0.0));
+    float contactAO = (1.0 - smoothstep(0.0, 0.72, boxDist)) * 0.62;
+
+    // 3. Radial fade so the ground quad never shows a visible square border
+    float radialFade = 1.0 - smoothstep(groundRadius * 0.45, groundRadius, length(WorldPos.xz));
+
+    float totalShadow = clamp(max(castShadow, contactAO) + castShadow * 0.25, 0.0, 0.85) * radialFade;
+    if (totalShadow < 0.003) discard;
+
+    // Deep neutral-cool shadow color blended transparently onto the HDRI floor
+    FragColor = vec4(0.015, 0.018, 0.024, totalShadow);
 }
 )";
 
@@ -428,6 +619,7 @@ struct Material
 {
     std::string name;
     glm::vec3 albedo = glm::vec3(0.5f);
+    glm::vec3 emissive = glm::vec3(0.0f);
     float metallic = 0.0f;
     float roughness = 0.5f;
     float ao = 1.0f;
@@ -435,7 +627,108 @@ struct Material
     float clearcoatRough = 0.04f;
     float opacity = 1.0f;
     bool isGlass = false;
+    bool isPaint = false; // Enables live paint-preset hotkeys
+    unsigned int albedoMap = 0;
 };
+
+struct ModelBounds
+{
+    glm::vec3 size = glm::vec3(2.0f, 1.3f, 4.5f);
+    float halfWidth = 1.0f;
+    float halfLength = 2.25f;
+    float height = 1.3f;
+    float radius = 2.5f;
+};
+
+std::unordered_map<std::string, unsigned int> g_textureCache;
+
+glm::mat4 aiToGlm(const aiMatrix4x4 &m)
+{
+    return glm::mat4(
+        m.a1, m.b1, m.c1, m.d1,
+        m.a2, m.b2, m.c2, m.d2,
+        m.a3, m.b3, m.c3, m.d3,
+        m.a4, m.b4, m.c4, m.d4);
+}
+
+unsigned int loadTexture2D(const std::string &rawPath, const std::string &modelDir, bool isSRGB = true)
+{
+    namespace fs = std::filesystem;
+    std::string filename = fs::path(rawPath).filename().string();
+    std::string relPath = fs::path(rawPath).relative_path().string();
+    std::string pngName = fs::path(filename).replace_extension(".png").string();
+
+    // Try direct path, relative to .obj, local textures/, and sibling ../textures/
+    std::vector<fs::path> candidates = {
+        fs::path(modelDir) / "texture" / pngName,
+        fs::path(modelDir) / "textures" / pngName,
+        fs::path(modelDir) / pngName,
+        fs::path(rawPath).replace_extension(".png"),
+        fs::path(rawPath),
+        fs::path(modelDir) / relPath,
+        fs::path(modelDir) / filename,
+        fs::path(modelDir) / "texture" / filename,
+        fs::path(modelDir) / "textures" / filename,
+        fs::path(modelDir) / ".." / "textures" / filename};
+
+    fs::path resolved;
+    for (const auto &c : candidates)
+    {
+        std::error_code ec;
+        if (fs::exists(c, ec) && fs::is_regular_file(c, ec))
+        {
+            resolved = fs::weakly_canonical(c, ec);
+            break;
+        }
+    }
+
+    if (resolved.empty())
+    {
+        std::cout << "  [Texture Missing] " << rawPath << std::endl;
+        return 0;
+    }
+
+    std::string key = resolved.string();
+    if (g_textureCache.count(key))
+        return g_textureCache[key];
+
+    stbi_set_flip_vertically_on_load(true);
+    int w, h, ch;
+    unsigned char *data = stbi_load(key.c_str(), &w, &h, &ch, 4);
+    if (!data)
+    {
+        std::cout << "  [Texture Failed] " << key << std::endl;
+        return 0;
+    }
+
+    GLenum internalFmt = isSRGB ? GL_SRGB8_ALPHA8 : GL_RGBA8;
+    GLenum dataFmt = GL_RGBA;
+    
+
+    unsigned int texID;
+    glGenTextures(1, &texID);
+    glBindTexture(GL_TEXTURE_2D, texID);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexImage2D(GL_TEXTURE_2D, 0, internalFmt, w, h, 0, dataFmt, GL_UNSIGNED_BYTE, data);
+    glGenerateMipmap(GL_TEXTURE_2D);
+
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+    if (glfwExtensionSupported("GL_EXT_texture_filter_anisotropic"))
+    {
+        float maxAniso = 1.0f;
+        glGetFloatv(0x84FF /* GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT */, &maxAniso);
+        glTexParameterf(GL_TEXTURE_2D, 0x84FE /* GL_TEXTURE_MAX_ANISOTROPY_EXT */, std::min(maxAniso, 8.0f));
+    }
+
+    stbi_image_free(data);
+    g_textureCache[key] = texID;
+    std::cout << "  [Texture Loaded] " << filename << " (" << w << "x" << h << ")" << std::endl;
+    return texID;
+}
 
 struct Mesh
 {
@@ -461,7 +754,39 @@ bool containsAny(const std::string &str, const std::vector<std::string> &keyword
     return false;
 }
 
-Material classifyMaterial(aiMaterial *aiMat)
+// Map exact lowercase .mtl material names -> forced category
+// Valid categories: "paint", "glass", "rubber", "rim", "rotor", "caliper", "carbon", "trim", "emissive_red", "emissive_white"
+std::unordered_map<std::string, std::string> g_materialOverrides = {
+    // Keep interior leather/decals from turning into glossy car paint
+    {"int_leather_paint1", "trim"},
+    {"int_leather_paint2", "trim"},
+    {"int_leather_paint3", "trim"},
+    {"int_leather_paint4", "trim"},
+    {"int_leather_paint5", "trim"},
+    {"int_leather_paint6", "trim"},
+    {"int_light_paint1", "emissive_white"},
+    {"int_decal_paint", "default"},
+    {"ext_decal_paint", "default"},
+
+    // Taillights, third brake light, and glowing cluster needles
+    {"ext_tl_third_brake", "emissive_red"},
+    {"ext_tl_emissive", "emissive_red"},
+    {"ext_emissive_strip", "emissive_red"},
+    {"int_cluster_needle_emissive", "emissive_red"},
+    {"ext_glass_red", "red_glass"},
+
+    // Gloss black aero/trim, dark satin chrome, and matte Alcantara
+    {"ext_plastic_gloss", "gloss_black"},
+    {"int_plastic_gloss", "gloss_black"},
+    {"int_chrome_black", "dark_chrome"},
+    {"ext_rim_plastic", "trim"},
+    {"int_carpet", "trim"},
+    {"int_fabric", "trim"},
+    {"int_speaker", "trim"},
+    {"int_stitch", "trim"},
+    {"int_stitching_2", "trim"},
+    {"ext_defrost", "trim"}};
+Material classifyMaterial(aiMaterial *aiMat, const std::string &modelDir, unsigned int numFaces)
 {
     Material mat;
     aiString rawName;
@@ -469,10 +794,8 @@ Material classifyMaterial(aiMaterial *aiMat)
     mat.name = rawName.C_Str();
     std::string lower = toLower(mat.name);
 
-    // Read base diffuse color and opacity from the .mtl file
     aiColor3D kd(0.5f, 0.5f, 0.5f);
     aiMat->Get(AI_MATKEY_COLOR_DIFFUSE, kd);
-    // Convert sRGB color from .mtl into linear space for PBR
     glm::vec3 mtlColor(
         std::pow(std::clamp(kd.r, 0.0f, 1.0f), 2.2f),
         std::pow(std::clamp(kd.g, 0.0f, 1.0f), 2.2f),
@@ -481,73 +804,236 @@ Material classifyMaterial(aiMaterial *aiMat)
     float aiOpacity = 1.0f;
     aiMat->Get(AI_MATKEY_OPACITY, aiOpacity);
 
-    std::string category = "Default";
+    // Check explicit override first, otherwise classify by keywords
+    std::string tag;
+    if (g_materialOverrides.count(lower))
+        tag = g_materialOverrides[lower];
+    else if (containsAny(lower, {"taillight", "rearlight", "rear_light", "brake_light", "stoplight"}))
+        tag = "emissive_red";
+    else if (containsAny(lower, {"drl", "headlight_led", "light_emissive", "bulb"}))
+        tag = "emissive_white";
+    else if (containsAny(lower, {"glass", "window", "windshield", "lens", "headlight_glass", "transparent"}) || aiOpacity < 0.95f)
+        tag = "glass";
+    else if (containsAny(lower, {"tire", "tyre", "rubber", "michelin", "pirelli", "tread", "sidewall"}))
+        tag = "rubber";
+    else if (containsAny(lower, {"caliper", "brembo"}))
+        tag = "caliper";
+    else if (containsAny(lower, {"disc", "rotor", "brake"}))
+        tag = "rotor";
+    else if (containsAny(lower, {"rim", "wheel", "alloy", "spoke", "centerlock", "hub"}))
+        tag = "rim";
+    else if (containsAny(lower, {"chrome", "exhaust", "steel", "alum", "silver", "metal", "badge", "logo"}))
+        tag = "chrome";
+    else if (containsAny(lower, {"carbon", "diffuser", "splitter", "wing", "spoiler"}))
+        tag = "carbon";
+    else if (containsAny(lower, {"paint", "body", "carpaint", "chassis", "exterior", "coat", "shell", "livery", "fender", "hood", "door", "bumper"}))
+        tag = "paint";
+    else if (containsAny(lower, {"interior", "plastic", "trim", "grille", "grill", "seat", "matte", "black", "dash", "vent", "cage", "roll"}))
+        tag = "trim";
+    else
+        tag = "default";
 
-    if (containsAny(lower, {"glass", "window", "windshield", "lens", "headlight_glass", "transparent"}) || aiOpacity < 0.95f)
+    if (tag == "emissive_red")
     {
-        category = "Glass";
-        mat.albedo = glm::vec3(0.06f, 0.09f, 0.11f); // Subtle automotive tint
+        mat.albedo = glm::vec3(0.45f, 0.01f, 0.01f);
+        mat.emissive = glm::vec3(3.2f, 0.08f, 0.05f); // HDR red glow before ACES
         mat.metallic = 0.0f;
-        mat.roughness = 0.02f;
-        mat.opacity = 0.28f;
-        mat.isGlass = true;
-    }
-    else if (containsAny(lower, {"tire", "tyre", "rubber"}))
-    {
-        category = "Rubber";
-        mat.albedo = glm::vec3(0.025f, 0.025f, 0.028f);
-        mat.metallic = 0.0f;
-        mat.roughness = 0.80f;
-        mat.clearcoat = 0.0f;
-    }
-    else if (containsAny(lower, {"chrome", "metal", "rim", "wheel", "exhaust", "disc", "rotor", "steel", "alum", "silver"}))
-    {
-        category = "Chrome/Metal";
-        mat.albedo = glm::vec3(0.85f, 0.86f, 0.88f);
-        mat.metallic = 0.96f;
-        mat.roughness = 0.14f;
-        mat.clearcoat = 0.0f;
-    }
-    else if (containsAny(lower, {"carbon"}))
-    {
-        category = "Carbon Fiber";
-        mat.albedo = glm::vec3(0.04f, 0.04f, 0.045f);
-        mat.metallic = 0.15f;
-        mat.roughness = 0.35f;
-        mat.clearcoat = 0.8f;
-        mat.clearcoatRough = 0.06f;
-    }
-    else if (containsAny(lower, {"paint", "body", "carpaint", "chassis", "exterior", "coat", "shell", "livery", "red", "blue", "yellow"}))
-    {
-        category = "Car Paint (Clear Coat)";
-        mat.albedo = glm::vec3(0.65f, 0.02f, 0.02f); // Deep metallic crimson (swap for mtlColor to keep original)
-        mat.metallic = 0.80f;
-        mat.roughness = 0.28f; // Slightly rougher metallic flake base layer
-        mat.clearcoat = 1.0f;  // Glossy dielectric lacquer on top
+        mat.roughness = 0.15f;
+        mat.clearcoat = 1.0f;
         mat.clearcoatRough = 0.04f;
     }
-    else if (containsAny(lower, {"interior", "plastic", "trim", "grille", "grill", "seat", "matte", "black", "dash", "vent"}))
+    else if (tag == "emissive_white")
     {
-        category = "Trim/Interior";
-        mat.albedo = glm::vec3(0.04f, 0.04f, 0.04f);
+        mat.albedo = glm::vec3(0.95f, 0.97f, 1.0f);
+        mat.emissive = glm::vec3(4.5f, 4.7f, 5.0f);
+        mat.metallic = 0.0f;
+        mat.roughness = 0.10f;
+    }
+    else if (tag == "glass")
+    {
+        mat.albedo = glm::vec3(0.05f, 0.07f, 0.09f);
+        mat.metallic = 0.0f;
+        mat.roughness = 0.02f;
+        mat.opacity = 0.25f;
+        mat.isGlass = true;
+    }
+    else if (tag == "rubber")
+    {
+        mat.albedo = glm::vec3(0.022f, 0.022f, 0.025f);
+        mat.metallic = 0.0f;
+        mat.roughness = 0.82f;
+    }
+    else if (tag == "caliper")
+    {
+        mat.albedo = glm::vec3(0.85f, 0.58f, 0.02f); // Porsche PCCB yellow
+        mat.metallic = 0.15f;
+        mat.roughness = 0.25f;
+        mat.clearcoat = 0.9f;
+        mat.clearcoatRough = 0.06f;
+    }
+    else if (tag == "rotor")
+    {
+        mat.albedo = glm::vec3(0.55f, 0.56f, 0.58f);
+        mat.metallic = 0.92f;
+        mat.roughness = 0.34f; // Brushed iron/steel look
+    }
+    else if (tag == "rim")
+    {
+        mat.albedo = glm::vec3(0.28f, 0.29f, 0.32f); // Satin dark alloy
+        mat.metallic = 0.90f;
+        mat.roughness = 0.24f;
+        mat.clearcoat = 0.4f;
+        mat.clearcoatRough = 0.08f;
+    }
+    else if (tag == "chrome")
+    {
+        mat.albedo = glm::vec3(0.88f, 0.89f, 0.91f);
+        mat.metallic = 0.98f;
+        mat.roughness = 0.08f;
+    }
+    else if (tag == "carbon")
+    {
+        mat.albedo = glm::vec3(0.035f, 0.035f, 0.04f);
+        mat.metallic = 0.12f;
+        mat.roughness = 0.32f;
+        mat.clearcoat = 0.95f;
+        mat.clearcoatRough = 0.05f;
+    }
+    else if (tag == "paint")
+    {
+        mat.albedo = glm::vec3(0.58f, 0.018f, 0.018f); // Guards Red metallic base
+        mat.metallic = 0.52f;                          // Realistic automotive metallic (less mirror-like than 0.80)
+        mat.roughness = 0.26f;                         // Flake scatter under the lacquer
+        mat.clearcoat = 1.0f;
+        mat.clearcoatRough = 0.035f; // Wet-look top coat
+        mat.isPaint = true;
+    }
+    else if (tag == "trim")
+    {
+        mat.albedo = glm::vec3(0.035f, 0.035f, 0.038f);
+        mat.metallic = 0.04f;
+        mat.roughness = 0.58f;
+    }
+    else if (tag == "gloss_black")
+    {
+        mat.albedo = glm::vec3(0.012f, 0.012f, 0.014f);
         mat.metallic = 0.05f;
-        mat.roughness = 0.55f;
-        mat.clearcoat = 0.0f;
+        mat.roughness = 0.16f;
+        mat.clearcoat = 1.0f;
+        mat.clearcoatRough = 0.04f;
+    }
+    else if (tag == "dark_chrome")
+    {
+        mat.albedo = glm::vec3(0.08f, 0.08f, 0.09f);
+        mat.metallic = 0.92f;
+        mat.roughness = 0.22f;
+    }
+    else if (tag == "red_glass")
+    {
+        mat.albedo = glm::vec3(0.55f, 0.015f, 0.015f);
+        mat.metallic = 0.0f;
+        mat.roughness = 0.03f;
+        mat.opacity = 0.55f;
+        mat.isGlass = true;
     }
     else
     {
-        mat.albedo = mtlColor;
-        mat.metallic = 0.2f;
-        mat.roughness = 0.4f;
-        mat.clearcoat = 0.0f;
+        mat.albedo = (glm::length(mtlColor) < 0.01f) ? glm::vec3(0.12f) : mtlColor;
+        mat.metallic = 0.15f;
+        mat.roughness = 0.42f;
     }
 
-    std::cout << "[Material] \"" << mat.name << "\" -> " << category << std::endl;
+   aiString texPath;
+    if (aiMat->GetTexture(aiTextureType_DIFFUSE, 0, &texPath) == AI_SUCCESS ||
+        aiMat->GetTexture(aiTextureType_BASE_COLOR, 0, &texPath) == AI_SUCCESS)
+    {
+        std::string texLower = toLower(texPath.C_Str());
+        bool isUtilityTex = containsAny(texLower, {"null.", "_ao.", "metal_detail"});
+        if (!isUtilityTex)
+        {
+            mat.albedoMap = loadTexture2D(texPath.C_Str(), modelDir, true);
+            if (mat.albedoMap != 0 && !mat.isGlass && !mat.isPaint)
+            {
+                if (tag == "carbon")
+                    mat.albedo = glm::vec3(0.15f, 0.15f, 0.11f); // Dark tint that still shows the weave
+                else if (tag == "trim" || tag == "rubber" || tag == "gloss_black")
+                    mat.albedo = glm::vec3(0.12f, 0.12f, 0.13f); // Prevent greyscale grain maps from washing out
+                else
+                    mat.albedo = glm::vec3(1.0f); // Keep decals, plates, gauges, badges, and rotors true to texture
+            }
+        }
+    }
+
+    
+
+    std::cout << "[Mat] \"" << mat.name << "\" | Tag=" << tag
+              << " | Tris=" << numFaces
+              << " | Kd=(" << kd.r << "," << kd.g << "," << kd.b << ")"
+              << " | Tex=" << (mat.albedoMap ? "YES" : "NO") << std::endl;
     return mat;
 }
 
 // ==================== HELPERS ====================
-bool loadModel(const std::string &path, std::vector<Mesh> &outMeshes)
+struct RawMeshData
+{
+    std::vector<float> vertices; // 8 floats/vertex: pos(3), norm(3), uv(2)
+    Material mat;
+};
+
+void processNode(aiNode *node, const aiScene *scene, const glm::mat4 &parentTransform,
+                 const std::string &modelDir, std::vector<RawMeshData> &rawMeshes,
+                 glm::vec3 &minBounds, glm::vec3 &maxBounds)
+{
+    glm::mat4 globalTransform = parentTransform * aiToGlm(node->mTransformation);
+    glm::mat3 normalMat = glm::transpose(glm::inverse(glm::mat3(globalTransform)));
+
+    for (unsigned int i = 0; i < node->mNumMeshes; i++)
+    {
+        aiMesh *aiM = scene->mMeshes[node->mMeshes[i]];
+        RawMeshData raw;
+        raw.vertices.reserve(aiM->mNumFaces * 3 * 8);
+        raw.mat = classifyMaterial(scene->mMaterials[aiM->mMaterialIndex], modelDir, aiM->mNumFaces);
+
+        for (unsigned int f = 0; f < aiM->mNumFaces; f++)
+        {
+            aiFace face = aiM->mFaces[f];
+            for (unsigned int j = 0; j < face.mNumIndices; j++)
+            {
+                unsigned int idx = face.mIndices[j];
+
+                glm::vec4 pos = globalTransform * glm::vec4(
+                                                      aiM->mVertices[idx].x, aiM->mVertices[idx].y, aiM->mVertices[idx].z, 1.0f);
+
+                minBounds = glm::min(minBounds, glm::vec3(pos));
+                maxBounds = glm::max(maxBounds, glm::vec3(pos));
+
+                glm::vec3 norm(0.0f, 1.0f, 0.0f);
+                if (aiM->HasNormals())
+                {
+                    norm = glm::normalize(normalMat * glm::vec3(
+                                                          aiM->mNormals[idx].x, aiM->mNormals[idx].y, aiM->mNormals[idx].z));
+                }
+
+                float u = 0.0f, v = 0.0f;
+                if (aiM->mTextureCoords[0])
+                {
+                    u = aiM->mTextureCoords[0][idx].x;
+                    v = aiM->mTextureCoords[0][idx].y;
+                }
+
+                raw.vertices.insert(raw.vertices.end(), {pos.x, pos.y, pos.z, norm.x, norm.y, norm.z, u, v});
+            }
+        }
+
+        if (!raw.vertices.empty())
+            rawMeshes.push_back(std::move(raw));
+    }
+
+    for (unsigned int i = 0; i < node->mNumChildren; i++)
+        processNode(node->mChildren[i], scene, globalTransform, modelDir, rawMeshes, minBounds, maxBounds);
+}
+
+bool loadModel(const std::string &path, std::vector<Mesh> &outMeshes, ModelBounds &bounds, bool groundAndCenter = true)
 {
     Assimp::Importer importer;
     const aiScene *scene = importer.ReadFile(
@@ -560,63 +1046,65 @@ bool loadModel(const std::string &path, std::vector<Mesh> &outMeshes)
         return false;
     }
 
-    for (unsigned int i = 0; i < scene->mNumMeshes; i++)
+    std::string modelDir = std::filesystem::path(path).parent_path().string();
+    std::vector<RawMeshData> rawMeshes;
+    glm::vec3 minBounds(std::numeric_limits<float>::max());
+    glm::vec3 maxBounds(std::numeric_limits<float>::lowest());
+
+    processNode(scene->mRootNode, scene, glm::mat4(1.0f), modelDir, rawMeshes, minBounds, maxBounds);
+
+    glm::vec3 offset(0.0f);
+    if (groundAndCenter && !rawMeshes.empty())
     {
-        aiMesh *aiM = scene->mMeshes[i];
-        std::vector<float> vertices;
-        vertices.reserve(aiM->mNumFaces * 3 * 6);
+        offset.x = -(minBounds.x + maxBounds.x) * 0.5f;
+        offset.y = -minBounds.y; // Snap lowest tire point directly onto y = 0.0
+        offset.z = -(minBounds.z + maxBounds.z) * 0.5f;
 
-        for (unsigned int f = 0; f < aiM->mNumFaces; f++)
+        bounds.size = maxBounds - minBounds;
+        bounds.halfWidth = bounds.size.x * 0.5f;
+        bounds.height = bounds.size.y;
+        bounds.halfLength = bounds.size.z * 0.5f;
+        bounds.radius = glm::length(bounds.size) * 0.5f;
+    }
+
+    for (auto &raw : rawMeshes)
+    {
+        if (groundAndCenter)
         {
-            aiFace face = aiM->mFaces[f];
-            for (unsigned int j = 0; j < face.mNumIndices; j++)
+            for (size_t k = 0; k < raw.vertices.size(); k += 8)
             {
-                unsigned int index = face.mIndices[j];
-
-                vertices.push_back(aiM->mVertices[index].x);
-                vertices.push_back(aiM->mVertices[index].y);
-                vertices.push_back(aiM->mVertices[index].z);
-
-                if (aiM->HasNormals())
-                {
-                    vertices.push_back(aiM->mNormals[index].x);
-                    vertices.push_back(aiM->mNormals[index].y);
-                    vertices.push_back(aiM->mNormals[index].z);
-                }
-                else
-                {
-                    vertices.push_back(0.0f);
-                    vertices.push_back(1.0f);
-                    vertices.push_back(0.0f);
-                }
+                raw.vertices[k + 0] += offset.x;
+                raw.vertices[k + 1] += offset.y;
+                raw.vertices[k + 2] += offset.z;
             }
         }
 
-        if (vertices.empty())
-            continue;
-
         Mesh mesh;
-        mesh.vertexCount = static_cast<int>(vertices.size() / 6);
-        mesh.mat = classifyMaterial(scene->mMaterials[aiM->mMaterialIndex]);
+        mesh.vertexCount = static_cast<int>(raw.vertices.size() / 8);
+        mesh.mat = raw.mat;
 
         glGenVertexArrays(1, &mesh.VAO);
         glGenBuffers(1, &mesh.VBO);
-
         glBindVertexArray(mesh.VAO);
         glBindBuffer(GL_ARRAY_BUFFER, mesh.VBO);
-        glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(float), vertices.data(), GL_STATIC_DRAW);
+        glBufferData(GL_ARRAY_BUFFER, raw.vertices.size() * sizeof(float), raw.vertices.data(), GL_STATIC_DRAW);
 
-        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void *)0);
+        // Location 0: Position (3)
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)0);
         glEnableVertexAttribArray(0);
-
-        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void *)(3 * sizeof(float)));
+        // Location 1: Normal (3)
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)(3 * sizeof(float)));
         glEnableVertexAttribArray(1);
+        // Location 2: UV TexCoords (2)
+        glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)(6 * sizeof(float)));
+        glEnableVertexAttribArray(2);
 
         outMeshes.push_back(mesh);
     }
 
     glBindVertexArray(0);
-    std::cout << "Loaded " << outMeshes.size() << " sub-meshes." << std::endl;
+    std::cout << "Loaded " << outMeshes.size() << " meshes | Size: "
+              << bounds.size.x << " x " << bounds.size.y << " x " << bounds.size.z << std::endl;
     return !outMeshes.empty();
 }
 
@@ -741,6 +1229,7 @@ int main()
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 5);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+    glfwWindowHint(GLFW_SAMPLES, 4);
 
     GLFWwindow *window = glfwCreateWindow(1280, 720, "Photorealistic Automotive Renderer", NULL, NULL);
     if (window == NULL)
@@ -751,6 +1240,10 @@ int main()
     }
     glfwMakeContextCurrent(window);
     glfwSetFramebufferSizeCallback(window, framebuffer_size_callback);
+    glfwSetMouseButtonCallback(window, mouse_button_callback);
+    glfwSetCursorPosCallback(window, cursor_pos_callback);
+    glfwSetScrollCallback(window, scroll_callback);
+    glfwSetKeyCallback(window, key_callback);
 
     if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress))
     {
@@ -761,17 +1254,22 @@ int main()
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LEQUAL);
     glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
+    glEnable(GL_MULTISAMPLE);
 
     // Load 3D Car Model
+    // if (!loadModel("D:/PhotorealisticRenderer/assets/models/mclaren/McLaren F1 1993 by Alex.Ka.obj", carMeshes, carBounds))
+    // if (!loadModel("D:/PhotorealisticRenderer/assets/models/sayrx_datsun_240z/240z_sx.obj", carMeshes, carBounds))
+    // if (!loadModel("D:/PhotorealisticRenderer/assets/models/nohesi_porsche_gt3rs_vlct/template.obj", carMeshes, carBounds))
     std::vector<Mesh> carMeshes;
-    //if (!loadModel("D:/PhotorealisticRenderer/assets/models/mclaren/McLaren F1 1993 by Alex.Ka.obj", carMeshes))
-    //if (!loadModel("D:/PhotorealisticRenderer/assets/models/nissan/Nissan S30.obj", carMeshes))
-    if (!loadModel("D:/PhotorealisticRenderer/assets/models/porshe_992_gt3_cup/porsche_922_gt3_cup.obj", carMeshes))
+    ModelBounds carBounds;
+
+    if (!loadModel("D:/PhotorealisticRenderer/assets/models/nohesi_porsche_gt3rs_vlct/template.obj", carMeshes, carBounds))
     {
         std::cout << "Failed to load 3D model!" << std::endl;
         return -1;
     }
-    
+    camTarget = glm::vec3(0.0f, carBounds.height * 0.42f, 0.0f);
+    camRadius = std::max(carBounds.radius * 2.2f, 3.5f);
 
     // Compile all shaders once
     unsigned int shaderProgram = createShaderProgram(vertexShaderSource, fragmentShaderSource);
@@ -780,6 +1278,8 @@ int main()
     unsigned int prefilterShader = createShaderProgram(cubemapVertSrc, prefilterFragSrc);
     unsigned int brdfShader = createShaderProgram(brdfVertSrc, brdfFragSrc);
     unsigned int backgroundShader = createShaderProgram(backgroundVertSrc, backgroundFragSrc);
+    unsigned int shadowDepthShader = createShaderProgram(shadowDepthVertSrc, shadowDepthFragSrc);
+    unsigned int groundShader = createShaderProgram(groundVertSrc, groundFragSrc);
 
     // 1. Load HDR Equirectangular Environment Map
     stbi_set_flip_vertically_on_load(true);
@@ -946,9 +1446,50 @@ int main()
     glUniform1i(glGetUniformLocation(shaderProgram, "irradianceMap"), 0);
     glUniform1i(glGetUniformLocation(shaderProgram, "prefilterMap"), 1);
     glUniform1i(glGetUniformLocation(shaderProgram, "brdfLUT"), 2);
+    glUniform1i(glGetUniformLocation(shaderProgram, "albedoMap"), 3);
+
+    glUseProgram(groundShader);
+    glUniform1i(glGetUniformLocation(groundShader, "shadowMap"), 0);
 
     glUseProgram(backgroundShader);
     glUniform1i(glGetUniformLocation(backgroundShader, "environmentMap"), 0);
+
+    float lastFrameTime = static_cast<float>(glfwGetTime());
+
+    // Shadow Map Framebuffer (2048x2048)
+    const unsigned int SHADOW_RES = 2048;
+    unsigned int shadowFBO, shadowMap;
+    glGenFramebuffers(1, &shadowFBO);
+    glGenTextures(1, &shadowMap);
+    glBindTexture(GL_TEXTURE_2D, shadowMap);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT, SHADOW_RES, SHADOW_RES, 0, GL_DEPTH_COMPONENT, GL_FLOAT, NULL);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
+    float borderColor[] = {1.0f, 1.0f, 1.0f, 1.0f};
+    glTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_BORDER_COLOR, borderColor);
+
+    glBindFramebuffer(GL_FRAMEBUFFER, shadowFBO);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, shadowMap, 0);
+    glDrawBuffer(GL_NONE);
+    glReadBuffer(GL_NONE);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+    // Ground Shadow-Catcher Quad at y = 0.0
+    float gSize = std::max(carBounds.radius * 3.5f, 8.0f);
+    float groundVerts[] = {
+        -gSize, 0.0f, -gSize, -gSize, 0.0f, gSize, gSize, 0.0f, gSize,
+        -gSize, 0.0f, -gSize, gSize, 0.0f, gSize, gSize, 0.0f, -gSize};
+    unsigned int groundVAO, groundVBO;
+    glGenVertexArrays(1, &groundVAO);
+    glGenBuffers(1, &groundVBO);
+    glBindVertexArray(groundVAO);
+    glBindBuffer(GL_ARRAY_BUFFER, groundVBO);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(groundVerts), groundVerts, GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
+    glEnableVertexAttribArray(0);
+    glBindVertexArray(0);
 
     // ==================== RENDER LOOP ====================
     while (!glfwWindowShouldClose(window))
@@ -959,36 +1500,126 @@ int main()
         glClearColor(0.1f, 0.1f, 0.15f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-        glm::vec3 cameraPos(0.0f, 2.0f, 5.0f);
-        glm::mat4 projection = glm::perspective(glm::radians(45.0f), 1280.0f / 720.0f, 0.1f, 100.0f);
-        glm::mat4 view = glm::lookAt(cameraPos, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
-        glm::mat4 model = glm::mat4(1.0f);
-        model = glm::rotate(model, (float)glfwGetTime() * 0.5f, glm::vec3(0.0f, 1.0f, 0.0f));
+        float currentTime = static_cast<float>(glfwGetTime());
+        float deltaTime = currentTime - lastFrameTime;
+        lastFrameTime = currentTime;
+
+        if (autoRotate)
+            carAngle += deltaTime * 0.4f;
+
+        // Compute camera position from spherical coordinates
+        float yawRad = glm::radians(camYaw);
+        float pitchRad = glm::radians(camPitch);
+        glm::vec3 cameraPos(
+            camTarget.x + camRadius * std::cos(pitchRad) * std::cos(yawRad),
+            camTarget.y + camRadius * std::sin(pitchRad),
+            camTarget.z + camRadius * std::cos(pitchRad) * std::sin(yawRad));
+
+        float aspect = (g_scrHeight > 0) ? static_cast<float>(g_scrWidth) / static_cast<float>(g_scrHeight) : 16.0f / 9.0f;
+        glm::mat4 projection = glm::perspective(glm::radians(45.0f), aspect, 0.1f, 100.0f);
+        glm::mat4 view = glm::lookAt(cameraPos, camTarget, glm::vec3(0.0f, 1.0f, 0.0f));
+        glm::mat4 model = glm::rotate(glm::mat4(1.0f), carAngle, glm::vec3(0.0f, 1.0f, 0.0f));
 
         // 1. Render Car with PBR + IBL
         // Helper lambda to bind a mesh's material uniforms and draw it
         auto drawMesh = [&](const Mesh &mesh)
         {
-            glUniform3fv(glGetUniformLocation(shaderProgram, "albedo"), 1, glm::value_ptr(mesh.mat.albedo));
-            glUniform1f(glGetUniformLocation(shaderProgram, "metallic"), mesh.mat.metallic);
-            glUniform1f(glGetUniformLocation(shaderProgram, "roughness"), mesh.mat.roughness);
+            glm::vec3 drawAlbedo = mesh.mat.albedo;
+            float drawMetallic = mesh.mat.metallic;
+            float drawRoughness = mesh.mat.roughness;
+            bool useTex = (mesh.mat.albedoMap != 0);
+
+            if (mesh.mat.isPaint && g_paintPreset > 0)
+            {
+                useTex = false; // Override livery texture to inspect pure paint presets
+                if (g_paintPreset == 1)
+                {
+                    drawAlbedo = glm::vec3(0.58f, 0.018f, 0.018f);
+                    drawMetallic = 0.52f;
+                    drawRoughness = 0.26f;
+                } // Guards Red
+                else if (g_paintPreset == 2)
+                {
+                    drawAlbedo = glm::vec3(0.015f, 0.16f, 0.48f);
+                    drawMetallic = 0.55f;
+                    drawRoughness = 0.24f;
+                } // Shark Blue
+                else if (g_paintPreset == 3)
+                {
+                    drawAlbedo = glm::vec3(0.62f, 0.64f, 0.67f);
+                    drawMetallic = 0.85f;
+                    drawRoughness = 0.22f;
+                } // GT Silver
+                else if (g_paintPreset == 4)
+                {
+                    drawAlbedo = glm::vec3(0.18f, 0.55f, 0.03f);
+                    drawMetallic = 0.45f;
+                    drawRoughness = 0.25f;
+                } // Acid Green
+            }
+
+            glUniform3fv(glGetUniformLocation(shaderProgram, "albedo"), 1, glm::value_ptr(drawAlbedo));
+            glUniform1f(glGetUniformLocation(shaderProgram, "metallic"), drawMetallic);
+            glUniform1f(glGetUniformLocation(shaderProgram, "roughness"), drawRoughness);
             glUniform1f(glGetUniformLocation(shaderProgram, "ao"), mesh.mat.ao);
             glUniform1f(glGetUniformLocation(shaderProgram, "clearcoat"), mesh.mat.clearcoat);
             glUniform1f(glGetUniformLocation(shaderProgram, "clearcoatRoughness"), mesh.mat.clearcoatRough);
             glUniform1f(glGetUniformLocation(shaderProgram, "opacity"), mesh.mat.opacity);
             glUniform1i(glGetUniformLocation(shaderProgram, "isGlass"), mesh.mat.isGlass ? 1 : 0);
+            glUniform1i(glGetUniformLocation(shaderProgram, "hasAlbedoMap"), useTex ? 1 : 0);
+            glUniform3fv(glGetUniformLocation(shaderProgram, "emissive"), 1, glm::value_ptr(mesh.mat.emissive));
+
+            if (useTex)
+            {
+                glActiveTexture(GL_TEXTURE3);
+                glBindTexture(GL_TEXTURE_2D, mesh.mat.albedoMap);
+            }
+            if (mesh.mat.albedoMap != 0)
+            {
+                glActiveTexture(GL_TEXTURE3);
+                glBindTexture(GL_TEXTURE_2D, mesh.mat.albedoMap);
+            }
 
             glBindVertexArray(mesh.VAO);
             glDrawArrays(GL_TRIANGLES, 0, mesh.vertexCount);
         };
 
         // Shared PBR shader setup
+        glm::vec3 lightPos(carBounds.radius * 1.1f, carBounds.radius * 2.4f, carBounds.radius * 1.4f);
+        float orthoExtent = std::max(carBounds.radius * 1.5f, 3.0f);
+        glm::mat4 lightProj = glm::ortho(-orthoExtent, orthoExtent, -orthoExtent, orthoExtent, 0.5f, carBounds.radius * 8.0f);
+        glm::mat4 lightView = glm::lookAt(lightPos, glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+        glm::mat4 lightSpaceMatrix = lightProj * lightView;
+
+        // PASS 0: Render car silhouette into 2048x2048 Shadow Map
+        glViewport(0, 0, SHADOW_RES, SHADOW_RES);
+        glBindFramebuffer(GL_FRAMEBUFFER, shadowFBO);
+        glClear(GL_DEPTH_BUFFER_BIT);
+        glUseProgram(shadowDepthShader);
+        glUniformMatrix4fv(glGetUniformLocation(shadowDepthShader, "lightSpaceMatrix"), 1, GL_FALSE, glm::value_ptr(lightSpaceMatrix));
+        glUniformMatrix4fv(glGetUniformLocation(shadowDepthShader, "model"), 1, GL_FALSE, glm::value_ptr(model));
+        for (const auto &mesh : carMeshes)
+        {
+            if (!mesh.mat.isGlass)
+            {
+                glBindVertexArray(mesh.VAO);
+                glDrawArrays(GL_TRIANGLES, 0, mesh.vertexCount);
+            }
+        }
+
+        // Restore main window framebuffer & viewport
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glViewport(0, 0, g_scrWidth, g_scrHeight);
+        glClearColor(0.1f, 0.1f, 0.15f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+        // PASS 0: Rebind PBR shader and draw all opaque meshes
         glUseProgram(shaderProgram);
         glUniformMatrix4fv(glGetUniformLocation(shaderProgram, "model"), 1, GL_FALSE, glm::value_ptr(model));
         glUniformMatrix4fv(glGetUniformLocation(shaderProgram, "view"), 1, GL_FALSE, glm::value_ptr(view));
         glUniformMatrix4fv(glGetUniformLocation(shaderProgram, "projection"), 1, GL_FALSE, glm::value_ptr(projection));
         glUniform3fv(glGetUniformLocation(shaderProgram, "camPos"), 1, glm::value_ptr(cameraPos));
-        glUniform3f(glGetUniformLocation(shaderProgram, "lightPos"), 0.0f, 5.0f, 5.0f);
+        glUniform3fv(glGetUniformLocation(shaderProgram, "lightPos"), 1, glm::value_ptr(lightPos));
         glUniform3f(glGetUniformLocation(shaderProgram, "lightColor"), 300.0f, 300.0f, 300.0f);
 
         glActiveTexture(GL_TEXTURE0);
@@ -998,7 +1629,6 @@ int main()
         glActiveTexture(GL_TEXTURE2);
         glBindTexture(GL_TEXTURE_2D, brdfLUTTexture);
 
-        // PASS 1: Draw all opaque meshes (body paint, tires, rims, interior)
         glDisable(GL_BLEND);
         glDepthMask(GL_TRUE);
         for (const auto &mesh : carMeshes)
@@ -1007,7 +1637,7 @@ int main()
                 drawMesh(mesh);
         }
 
-        // PASS 2: Draw Skybox behind opaque geometry
+        // PASS 1: Draw Skybox behind opaque geometry
         glDepthMask(GL_FALSE);
         glUseProgram(backgroundShader);
         glUniformMatrix4fv(glGetUniformLocation(backgroundShader, "view"), 1, GL_FALSE, glm::value_ptr(view));
@@ -1016,7 +1646,24 @@ int main()
         glBindTexture(GL_TEXTURE_CUBE_MAP, envCubemap);
         renderCube();
 
-        // PASS 3: Draw transparent glass meshes over interior + skybox
+        // PASS 3: Shadow-Catcher Ground Plane (drawn over skybox, occluded by opaque car)
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glDepthMask(GL_FALSE);
+        glUseProgram(groundShader);
+        glUniformMatrix4fv(glGetUniformLocation(groundShader, "view"), 1, GL_FALSE, glm::value_ptr(view));
+        glUniformMatrix4fv(glGetUniformLocation(groundShader, "projection"), 1, GL_FALSE, glm::value_ptr(projection));
+        glUniformMatrix4fv(glGetUniformLocation(groundShader, "lightSpaceMatrix"), 1, GL_FALSE, glm::value_ptr(lightSpaceMatrix));
+        glm::mat4 invModel = glm::inverse(model);
+        glUniformMatrix4fv(glGetUniformLocation(groundShader, "invCarModel"), 1, GL_FALSE, glm::value_ptr(invModel));
+        glUniform2f(glGetUniformLocation(groundShader, "carHalfExtents"), carBounds.halfWidth, carBounds.halfLength);
+        glUniform1f(glGetUniformLocation(groundShader, "groundRadius"), gSize);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, shadowMap);
+        glBindVertexArray(groundVAO);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+
+        // PASS 4: Draw transparent glass meshes over interior + skybox
         glUseProgram(shaderProgram);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_CUBE_MAP, irradianceMap);
@@ -1036,7 +1683,6 @@ int main()
         // CRITICAL: Restore depth writes before the next frame's glClear
         glDisable(GL_BLEND);
         glDepthMask(GL_TRUE);
-        
 
         glfwSwapBuffers(window);
         glfwPollEvents();
