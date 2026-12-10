@@ -1,0 +1,638 @@
+newmtl INT_PLASTIC
+Ka 0.25 0.25 0.25
+Kd 0.15 0.15 0.15
+Ks 0.3 0.3 0.3
+Ns 20
+illum 2
+map_Kd texture\INT_DASH_PLASTIC.dds
+map_Ks texture\INT_AO.dds
+bump texture\FLAT_NM.dds
+
+newmtl INT_CLUSTER_NEEDLE_EMISSIVE
+Ka 0.2 0.2 0.2
+Kd 0.2 0.2 0.2
+Ks 0 0 0
+Ns 0
+illum 2
+map_Kd texture\YELLOW_NULL.dds
+
+newmtl EXT_BLACK_MISC
+Ka 0 0 0
+Kd 0 0 0
+Ks 0 0 0
+Ns 0
+illum 2
+map_Kd texture\BLACK_NULL.dds
+
+newmtl EXT_DEFROST
+Ka 0.3 0.3 0.3
+Kd 0.3 0.3 0.3
+Ks 2 2 2
+Ns 850
+illum 2
+map_Kd texture\ORANGE_NULL.dds
+
+newmtl INT_CARBON
+Ka 0.4 0.4 0.4
+Kd 0.25 0.25 0.25
+Ks 0.1 0.1 0.1
+Ns 50
+illum 2
+map_Kd texture\carbon_grey.dds
+map_Ks texture\INT_AO.dds
+bump texture\FLAT_NM.dds
+
+newmtl INT_CARPET
+Ka 0.15 0.15 0.15
+Kd 0.15 0.15 0.15
+Ks 0.1 0.1 0.1
+Ns 30
+illum 2
+map_Kd texture\Alcnt.dds
+map_Ks texture\INT_AO.dds
+bump texture\FLAT_NM.dds
+
+newmtl INT_CHROME
+Ka 0.3 0.3 0.3
+Kd 0.3 0.3 0.3
+Ks 1 1 1
+Ns 50
+illum 2
+map_Kd texture\NULL.dds
+map_Ks texture\INT_AO.dds
+bump texture\FLAT_NM.dds
+
+newmtl INT_CHROME_BLACK
+Ka 0.02 0.02 0.02
+Kd 0.02 0.02 0.02
+Ks 1 1 1
+Ns 50
+illum 2
+map_Kd texture\NULL.dds
+map_Ks texture\INT_AO.dds
+bump texture\FLAT_NM.dds
+
+newmtl INT_DECALS
+Ka 0.25 0.25 0.25
+Kd 0.25 0.25 0.25
+Ks 0.3 0.3 0.3
+Ns 100
+illum 2
+map_Kd texture\Porsche_Decals.dds
+
+newmtl INT_CLUSTER
+Ka 0 0 0
+Kd 0 0 0
+Ks 0.04 0.04 0.04
+Ns 50
+illum 2
+map_Kd texture\911 GT3 RS.dds
+
+newmtl INT_CLUSTER_ALPHA
+Ka 0.25 0.25 0.25
+Kd 0.25 0.25 0.25
+Ks 0.3 0.3 0.3
+Ns 100
+illum 2
+map_Kd texture\911 GT3 RS.dds
+bump texture\911 GT3 RS_N.dds
+
+newmtl INT_CLUSTER_COLOR
+Ka 0.2 0.2 0.2
+Kd 0.2 0.2 0.2
+Ks 0 0 0
+Ns 0
+illum 2
+map_Kd texture\EXT_PLASTIC_COLORS.DDS
+
+newmtl INT_CLUSTER_SHIFT
+Ka 0 0 0
+Kd 0 0 0
+Ks 0 0 0
+Ns 0
+illum 2
+map_Kd texture\shift_thing.dds
+
+newmtl INT_CLUSTER_SIDE
+Ka 0 0 0
+Kd 0 0 0
+Ks 0.04 0.04 0.04
+Ns 50
+illum 2
+map_Kd texture\GT3RS Side Decals.dds
+
+newmtl INT_CLUSTER_WARNING_LIGHTS
+Ka 0.1 0.1 0.1
+Kd 0.1 0.1 0.1
+Ks 0 0 0
+Ns 0
+illum 2
+map_Kd texture\INT_CLUSTER_WARNING_LIGHTS.dds
+
+newmtl INT_DECAL_2
+Ka 0.25 0.25 0.25
+Kd 0.25 0.25 0.25
+Ks 0.3 0.3 0.3
+Ns 100
+illum 2
+map_Kd texture\911 GT3 RS.dds
+
+newmtl INT_DECAL_SHIFTER
+Ka 0.25 0.25 0.25
+Kd 0.25 0.25 0.25
+Ks 0.3 0.3 0.3
+Ns 100
+illum 2
+map_Kd texture\INT_Gear_Decal.dds
+
+newmtl EXT_DECAL_2
+Ka 0.25 0.25 0.25
+Kd 0.25 0.25 0.25
+Ks 0.3 0.3 0.3
+Ns 100
+illum 2
+map_Kd texture\PORSCHE_DECAL.dds
+
+newmtl INT_DOMELIGHT
+Ka 0.05 0.05 0.05
+Kd 0.05 0.05 0.05
+Ks 2 2 2
+Ns 170
+illum 2
+map_Kd texture\NULL.dds
+bump texture\FLAT_NM.dds
+
+newmtl INT_FABRIC
+Ka 0.15 0.15 0.15
+Kd 0.15 0.15 0.15
+Ks 0.035 0.035 0.035
+Ns 20
+illum 2
+map_Kd texture\Alcnt.dds
+map_Ks texture\INT_AO.dds
+bump texture\FLAT_NM.dds
+
+newmtl INT_GLASS
+Ka 0.05 0.05 0.05
+Kd 0.03 0.03 0.03
+Ks 1 1 1
+Ns 430
+illum 2
+map_Kd texture\EXT_GLASS.dds
+
+newmtl INT_GPS
+Ka 0 0 0
+Kd 0 0 0
+Ks 0.04 0.04 0.04
+Ns 50
+illum 2
+map_Kd texture\INT_GPS_PORSCHE.dds
+
+newmtl INT_GRILL_AT
+Ka 0.25 0.25 0.25
+Kd 0.25 0.25 0.25
+Ks 0.1 0.1 0.1
+Ns 100
+illum 2
+map_Kd texture\GRILL_1_AT.dds
+bump texture\GRILL_1_AT_NM.dds
+
+newmtl INT_LEATHER_BLACK
+Ka 0.3 0.3 0.3
+Kd 0.25 0.25 0.25
+Ks 0.2 0.2 0.2
+Ns 20
+illum 2
+map_Kd texture\leather_top.dds
+map_Ks texture\INT_AO.dds
+bump texture\FLAT_NM.dds
+
+newmtl int_leather_paint2
+Ka 0.3 0.3 0.3
+Kd 0.25 0.25 0.25
+Ks 0.2 0.2 0.2
+Ns 20
+illum 2
+map_Kd texture\leather_2.dds
+map_Ks texture\INT_AO.dds
+bump texture\FLAT_NM.dds
+
+newmtl int_Decal_Paint
+Ka 0.2508761 0.2508761 0.2508761
+Kd 0.2508761 0.2508761 0.2508761
+Ks 0 0 0
+Ns 0
+illum 2
+map_Kd texture\int_Decal_Paint.dds
+bump texture\Weissach_Decal_NM.dds
+
+newmtl INT_METAL_KNOB_DETAIL
+Ka 0.03 0.03 0.03
+Kd 0.03 0.03 0.03
+Ks 1 1 1
+Ns 50
+illum 2
+map_Kd texture\NULL.dds
+map_Ks texture\NULL_AO.dds
+bump texture\FLAT_NM.dds
+
+newmtl INT_PLASTIC_GLOSS
+Ka 0.25 0.25 0.25
+Kd 0.15 0.15 0.15
+Ks 0.3 0.3 0.3
+Ns 200
+illum 2
+map_Kd texture\INT_DASH_PLASTIC.dds
+map_Ks texture\INT_AO.dds
+bump texture\FLAT_NM.dds
+
+newmtl INT_PLASTIC_RED
+Ka 0.15 0.15 0.15
+Kd 0.15 0.15 0.15
+Ks 0.15 0.15 0.15
+Ns 20
+illum 2
+map_Kd texture\RED_NULL.dds
+map_Ks texture\INT_AO.dds
+bump texture\FLAT_NM.dds
+
+newmtl INT_SPEAKER
+Ka 0.1 0.1 0.1
+Kd 0.1 0.1 0.1
+Ks 0.1 0.1 0.1
+Ns 100
+illum 2
+map_Kd texture\INT_SPEAKER_1_DIF.dds
+bump texture\INT_SPEAKER_1_NM.dds
+
+newmtl INT_Stitching_2
+Ka 0.25 0.25 0.25
+Kd 0.25 0.25 0.25
+Ks 0 0 0
+Ns 10
+illum 2
+map_Kd texture\Decals_Thread_tileable_decal_BaseColor.dds
+
+newmtl INT_WINDOW
+Ka 0.45 0.45 0.45
+Kd 0.45 0.45 0.45
+Ks 0 0 0
+Ns 10
+illum 2
+map_Kd texture\EXT_GLASS.dds
+
+newmtl MIRROR_PLACEMENT
+Ka 0.2 0.2 0.2
+Kd 0 0 0
+Ks 0 0 0
+Ns 0
+illum 2
+map_Kd texture\MIRROR_PLACEMENT.png
+
+newmtl EXT_BADGE_PORSCHE
+Ka 0.15 0.15 0.15
+Kd 0.12 0.12 0.12
+Ks 0.05 0.05 0.05
+Ns 100
+illum 2
+map_Kd texture\EXT_PORSCHE_LOGO_DIF.DDS
+bump texture\EXT_PORSCHE_LOGO_NM.DDS
+
+newmtl int_leather_paint3
+Ka 0.3 0.3 0.3
+Kd 0.25 0.25 0.25
+Ks 0.2 0.2 0.2
+Ns 20
+illum 2
+map_Kd texture\leather_3.dds
+map_Ks texture\INT_AO.dds
+bump texture\FLAT_NM.dds
+
+newmtl INT_PLASTIC_COLOR
+Ka 0.25 0.25 0.25
+Kd 0.25 0.25 0.25
+Ks 0 0 0
+Ns 0
+illum 2
+map_Kd texture\EXT_PLASTIC_COLORS.DDS
+
+newmtl INT_STITCH
+Ka 0.2508761 0.2508761 0.2508761
+Kd 0.2508761 0.2508761 0.2508761
+Ks 0 0 0
+Ns 0
+illum 2
+map_Kd texture\STITCH_2_DIFFUSE.dds
+bump texture\STITCH_2_NM.dds
+
+newmtl int_leather_paint1
+Ka 0.3 0.3 0.3
+Kd 0.3 0.3 0.3
+Ks 0.1 0.1 0.1
+Ns 120
+illum 2
+map_Kd texture\leather.dds
+map_Ks texture\INT_SEATBELT_AO.dds
+bump texture\FLAT_NM.dds
+
+newmtl int_leather_paint4
+Ka 0.45 0.45 0.45
+Kd 0.4 0.4 0.4
+Ks 0.5 0.5 0.5
+Ns 200
+illum 2
+map_Kd texture\metal_detail_2.dds
+map_Ks texture\INT_AO.dds
+bump texture\FLAT_NM.dds
+
+newmtl int_leather_paint5
+Ka 0.5 0.5 0.5
+Kd 0.45 0.45 0.45
+Ks 0.05 0.05 0.05
+Ns 20
+illum 2
+map_Kd texture\leather_5.dds
+map_Ks texture\INT_SEAT_AO.dds
+bump texture\FLAT_NM.dds
+
+newmtl int_leather_paint6
+Ka 0.3 0.3 0.3
+Kd 0.3 0.3 0.3
+Ks 0.1 0.1 0.1
+Ns 120
+illum 2
+map_Kd texture\leather_6.dds
+map_Ks texture\INT_AO.dds
+bump texture\FLAT_NM.dds
+
+newmtl int_light_paint1
+Ka 0.05087609 0.05087609 0.05087609
+Kd 0.05087609 0.05087609 0.05087609
+Ks 0 0 0
+Ns 0
+illum 2
+map_Kd texture\int_light_paint1.dds
+
+newmtl EXT_disc
+Ka 0.2 0.2 0.2
+Kd 0.2 0.2 0.2
+Ks 0.5 0.5 0.5
+Ns 65
+illum 2
+map_Kd texture\Brake_Disc_DIF.dds
+bump texture\Brake_Disc_NM.dds
+
+newmtl EXT_EXHAUST
+Ka 0.05 0.05 0.05
+Kd 0.02 0.02 0.02
+Ks 0.2 0.2 0.2
+Ns 25
+illum 2
+map_Kd texture\EXT_AO.dds
+bump texture\FLAT_NM.dds
+
+newmtl EXT_CARBON
+Ka 0.3 0.3 0.3
+Kd 0.3 0.3 0.3
+Ks 0.72 0.72 0.72
+Ns 70
+illum 2
+map_Kd texture\carbon_grey.dds
+map_Ks texture\EXT_AO.dds
+bump texture\FLAT_NM.dds
+
+newmtl EXT_PLASTIC_GLOSS
+Ka 0.03 0.03 0.03
+Kd 0.03 0.03 0.03
+Ks 0.2 0.2 0.2
+Ns 220
+illum 2
+map_Kd texture\NULL.dds
+map_Ks texture\EXT_AO.dds
+bump texture\FLAT_NM.dds
+
+newmtl EXT_CHROME
+Ka 0.15 0.15 0.15
+Kd 0.12 0.12 0.12
+Ks 2 2 2
+Ns 170
+illum 2
+map_Kd texture\EXT_AO.dds
+bump texture\FLAT_NM.dds
+
+newmtl EXT_DECAL_REAR
+Ka 0.2 0.2 0.2
+Kd 0.3 0.3 0.3
+Ks 0.2 0.2 0.2
+Ns 100
+illum 2
+map_Kd texture\GT3RSlogo.dds
+
+newmtl ext_Decal_Paint
+Ka 0.2 0.2 0.2
+Kd 0.3 0.3 0.3
+Ks 0.2 0.2 0.2
+Ns 100
+illum 2
+map_Kd texture\ext_Decal_Paint.dds
+
+newmtl EXT_GLASS
+Ka 0.1 0.1 0.1
+Kd 0.1 0.1 0.1
+Ks 2 2 2
+Ns 850
+illum 2
+map_Kd texture\EXT_GLASS.dds
+
+newmtl EXT_GLASS_NM
+Ka 0.1 0.1 0.1
+Kd 0.1 0.1 0.1
+Ks 2 2 2
+Ns 850
+illum 2
+map_Kd texture\EXT_GLASS.dds
+bump texture\ridges_002b_nrml.dds
+
+newmtl EXT_GLASS_RED
+Ka 0 0 0
+Kd 0 0 0
+Ks 2 2 2
+Ns 851
+illum 2
+map_Kd texture\RED_GLASS.dds
+
+newmtl EXT_GRILL
+Ka 0.2 0.2 0.2
+Kd 0.1 0.1 0.1
+Ks 0.1 0.1 0.1
+Ns 15
+illum 2
+map_Kd texture\GRILL_1_AT.dds
+bump texture\GRILL_1_AT_NM.dds
+
+newmtl EXT_HL_DRL
+Ka 0.05 0.05 0.05
+Kd 0.05 0.05 0.05
+Ks 2 2 2
+Ns 170
+illum 2
+map_Kd texture\RIDGES_D.dds
+bump texture\RIDGES_NM.dds
+
+newmtl EXT_EMISSIVE_BULB
+Ka 0.05 0.05 0.05
+Kd 0.05 0.05 0.05
+Ks 2 2 2
+Ns 170
+illum 2
+map_Kd texture\NULL.dds
+bump texture\FLAT_NM.dds
+
+newmtl EXT_EMISSIVE_STRIP
+Ka 0.05 0.05 0.05
+Kd 0.05 0.05 0.05
+Ks 0.4 0.4 0.4
+Ns 40
+illum 2
+map_Kd texture\NULL.dds
+bump texture\FLAT_NM.dds
+
+newmtl EXT_LP_US
+Ka 0.4 0.4 0.4
+Kd 0.4 0.4 0.4
+Ks 0.1 0.1 0.1
+Ns 80
+illum 2
+map_Kd texture\licenseplate_US_BaseColor.png
+bump texture\licenseplate_US_Normal.png
+
+newmtl EXT_LP_CHROME
+Ka 0.15 0.15 0.15
+Kd 0.12 0.12 0.12
+Ks 2 2 2
+Ns 170
+illum 2
+map_Kd texture\EXT_LP_CHROME_AO.dds
+bump texture\FLAT_NM.dds
+
+newmtl EXT_LP_PLASTIC
+Ka 0.01 0.01 0.01
+Kd 0.01 0.01 0.01
+Ks 1 1 1
+Ns 220
+illum 2
+map_Kd texture\NULL.dds
+map_Ks texture\EXT_LP_CHROME_AO.dds
+bump texture\FLAT_NM.dds
+
+newmtl EXT_Logo_Weissach
+Ka 0.2 0.2 0.2
+Kd 0.3 0.3 0.3
+Ks 0.2 0.2 0.2
+Ns 100
+illum 2
+map_Kd texture\Weissach_Decal_D.dds
+
+newmtl EXT_PLASTIC
+Ka 0.2 0.2 0.2
+Kd 0.25 0.25 0.25
+Ks 0.2 0.2 0.2
+Ns 20
+illum 2
+map_Kd texture\PlasticDetail.dds
+map_Ks texture\EXT_AO.dds
+bump texture\FLAT_NM.dds
+
+newmtl EXT_TL_EMISSIVE
+Ka 0.25 0.25 0.25
+Kd 0.25 0.25 0.25
+Ks 0.4 0.4 0.4
+Ns 40
+illum 2
+map_Kd texture\NULL.dds
+bump texture\FLAT_NM.dds
+
+newmtl EXT_TL_THIRD_BRAKE
+Ka 0.1 0.1 0.1
+Kd 0.1 0.1 0.1
+Ks 1 1 1
+Ns 150
+illum 2
+map_Kd texture\NULL.dds
+map_Ks texture\NULL_AO.dds
+bump texture\FLAT_NM.dds
+
+newmtl EXT_WINDOW
+Ka 0.1 0.1 0.1
+Kd 0.1 0.1 0.1
+Ks 2 2 2
+Ns 850
+illum 2
+map_Kd texture\EXT_BLACK_TINT_40.dds
+
+newmtl ext_Wheel_brake_caliper
+Ka 0.2 0.2 0.2
+Kd 0.25 0.25 0.25
+Ks 1 1 1
+Ns 50
+illum 2
+map_Kd texture\Metal_detail_caliper.dds
+map_Ks texture\EXT_CALIPER_AO_SHOCKWORKS.dds
+bump texture\FLAT_NM.dds
+
+newmtl EXT_Tyre
+Ka 0.2 0.2 0.2
+Kd 0.2 0.2 0.2
+Ks 0.1 0.1 0.1
+Ns 50
+illum 2
+map_Kd texture\Tyre_D.dds
+bump texture\Tyre_NM.dds
+
+newmtl EXT_RIM_PLASTIC
+Ka 0.05087609 0.05087609 0.05087609
+Kd 0 0 0
+Ks 0 0 0
+Ns 10
+illum 2
+map_Kd texture\EXT_RIM_AO.dds
+bump texture\FLAT_NM.dds
+
+newmtl ext_Wheel_paint1
+Ka 0.4 0.4 0.4
+Kd 0.3 0.3 0.3
+Ks 0.3 0.3 0.3
+Ns 20
+illum 2
+map_Kd texture\metal_detail_rim.dds
+map_Ks texture\EXT_RIM_AO.dds
+bump texture\FLAT_NM.dds
+
+newmtl EXT_RIM_CAP
+Ka 0.2 0.2 0.2
+Kd 0.3 0.3 0.3
+Ks 0.2 0.2 0.2
+Ns 100
+illum 2
+map_Kd texture\911 GT3 RS.dds
+bump texture\911 GT3 RS_N.dds
+
+newmtl EXT_RIM_CHROME
+Ka 0.15 0.15 0.15
+Kd 0.12 0.12 0.12
+Ks 2 2 2
+Ns 170
+illum 2
+map_Kd texture\EXT_RIM_AO.dds
+bump texture\FLAT_NM.dds
+
+newmtl ext_Body_Paint
+Ka 0.4 0.4 0.4
+Kd 0.45 0.45 0.45
+Ks 1 1 1
+Ns 50
+illum 2
+map_Kd texture\metal_detail.dds
+map_Ks texture\CARPAINT_AO.dds
+bump texture\FLAT_NM.dds
+

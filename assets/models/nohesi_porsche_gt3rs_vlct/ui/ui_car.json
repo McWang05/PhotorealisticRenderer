@@ -1,0 +1,224 @@
+{
+  "name": "Porsche 911 (992) GT3 RS Weissach Package | No Hesi Spec",
+  "brand": "Porsche",
+  "description": "v1.1.1 by ACTK (Decrypted and Unlocked)<br>Update aero.ini<br><br><br>The No Hesi Spec Porsche 911 GT3 RS Weissach Package, 3D modeled by TimTheSpy, represents the pinnacle of precision engineering and aerodynamics. Tuned by Casual_Software using Moza Racing hardware, this track weapon delivers razor-sharp handling, monumental downforce, and instant throttle response worthy of the Weissach name. It’s perfectly suited for controller players, while wheel enthusiasts can refine balance by setting the rear aero to 2 or 0. EXTENDED PHYSICS must be enabled in single-player mode to fully unlock its performance. Integration Artist is Hugo.",
+  "tags": [
+    "No Hesi",
+    "rwd",
+    "PDK",
+    "automatic",
+    "german",
+    "track",
+    "street"
+  ],
+  "class": "street",
+  "specs": {
+    "bhp": "986 bhp",
+    "torque": "912 Nm",
+    "weight": "1400 kg",
+    "topspeed": "300+km/h",
+    "acceleration": null,
+    "pwratio": "1.42 kg/hp"
+  },
+  "torqueCurve": [
+    [
+      0.0,
+      57.4712643678161
+    ],
+    [
+      90.0,
+      91.4933333333333
+    ],
+    [
+      180.0,
+      128.904367816092
+    ],
+    [
+      250.0,
+      160.344827586207
+    ],
+    [
+      450.0,
+      207.988505747126
+    ],
+    [
+      500.0,
+      220.833333333333
+    ],
+    [
+      1000.0,
+      303.448275862069
+    ],
+    [
+      1350.0,
+      383.05316091954
+    ],
+    [
+      1500.0,
+      419.971264367816
+    ],
+    [
+      2000.0,
+      515.51724137931
+    ],
+    [
+      3500.0,
+      674.137931034483
+    ],
+    [
+      4000.0,
+      740.229885057471
+    ],
+    [
+      4500.0,
+      793.103448275862
+    ],
+    [
+      6000.0,
+      912.068965517241
+    ],
+    [
+      7000.0,
+      885.632183908046
+    ],
+    [
+      7500.0,
+      859.19540229885
+    ],
+    [
+      8000.0,
+      819.540229885057
+    ],
+    [
+      8500.0,
+      793.103448275862
+    ],
+    [
+      9000.0,
+      779.885057471264
+    ]
+  ],
+  "powerCurve": [
+    [
+      0.0,
+      0.0
+    ],
+    [
+      90.0,
+      1.1564291212424
+    ],
+    [
+      180.0,
+      3.25857107544163
+    ],
+    [
+      360.0,
+      9.43152972918512
+    ],
+    [
+      450.0,
+      13.1443437552646
+    ],
+    [
+      500.0,
+      15.5067823768396
+    ],
+    [
+      630.0,
+      21.439009422876
+    ],
+    [
+      720.0,
+      26.0053885846075
+    ],
+    [
+      810.0,
+      30.9476836288121
+    ],
+    [
+      900.0,
+      36.2658945554897
+    ],
+    [
+      1000.0,
+      42.6159068053159
+    ],
+    [
+      1080.0,
+      48.7849467327199
+    ],
+    [
+      1260.0,
+      64.1601605684926
+    ],
+    [
+      1350.0,
+      72.6239520628417
+    ],
+    [
+      1710.0,
+      110.493300378861
+    ],
+    [
+      2000.0,
+      144.797228804425
+    ],
+    [
+      2430.0,
+      191.446440625864
+    ],
+    [
+      2970.0,
+      257.808124411769
+    ],
+    [
+      3500.0,
+      331.362888994743
+    ],
+    [
+      5490.0,
+      672.027329202915
+    ],
+    [
+      6000.0,
+      768.539137500412
+    ],
+    [
+      7000.0,
+      870.639747554815
+    ],
+    [
+      7500.0,
+      904.982680027659
+    ],
+    [
+      7650.0,
+      910.30119362413
+    ],
+    [
+      7830.0,
+      916.021797986741
+    ],
+    [
+      8000.0,
+      920.761865217885
+    ],
+    [
+      8460.0,
+      944.808600897898
+    ],
+    [
+      8500.0,
+      946.751111413551
+    ],
+    [
+      9000.0,
+      985.734980707051
+    ]
+  ],
+  "country": "Germany",
+  "year": 2022,
+  "author": "No Hesi, TimTheSpy, Hugo",
+  "version": "1.1.1",
+  "url": "https://nohesi.gg/"
+}

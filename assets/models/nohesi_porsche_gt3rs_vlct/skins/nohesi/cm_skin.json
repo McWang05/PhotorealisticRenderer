@@ -1,0 +1,55 @@
+{
+  "calipers": {
+    "enabled": true,
+    "colors": [
+      "#FFBB00"
+    ]
+  },
+  "carPaint": {
+    "color": "#FF3F0010",
+    "flakes": 0.8660000000000001,
+    "enabled": true
+  },
+  "carPaint2": {
+    "enabled": true,
+    "colors": [
+      "#1C1C1C"
+    ]
+  },
+  "leather": {
+    "enabled": true,
+    "colors": [
+      "#FFF200"
+    ]
+  },
+  "leather2": {
+    "enabled": false,
+    "colors": [
+      "#FF0000"
+    ]
+  },
+  "leather3": {
+    "enabled": true,
+    "colors": [
+      "#FFF200"
+    ]
+  },
+  "leather5": {
+    "enabled": true,
+    "colors": [
+      "#FFFFFF"
+    ]
+  },
+  "leatherColored": {
+    "enabled": false,
+    "colors": [
+      "#FFFFFF"
+    ]
+  },
+  "rims": {
+    "enabled": true,
+    "colors": [
+      "#72634A"
+    ]
+  }
+}

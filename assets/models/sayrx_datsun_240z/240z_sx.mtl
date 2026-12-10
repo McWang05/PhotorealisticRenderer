@@ -1,0 +1,906 @@
+newmtl black.002
+Ka 0.12 0.12 0.12
+Kd 0.12 0.12 0.12
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\grey.dds
+
+newmtl dinghyblack
+Ka 0 0 0
+Kd 0 0 0
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\COLORE_Grigio.DDS
+
+newmtl grey
+Ka 0.42 0.42 0.42
+Kd 0.42 0.42 0.42
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\grey.dds
+
+newmtl 240Z_BD
+Ka 0.42 0.42 0.42
+Kd 0.42 0.42 0.42
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\metal_detail.dds
+map_Ks texture\240Z_BD.DDS
+bump texture\flat_N.dds
+
+newmtl Material_#35
+Ka 0 0 0
+Kd 0 0 0
+Ks 0 0 0
+Ns 1
+illum 2
+map_Kd texture\MIRROR_PLACEMENT.jpg
+
+newmtl Lights_LOD0.001
+Ka 0.42 0.42 0.42
+Kd 0.42 0.42 0.42
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\Lights_LOD0.dds
+bump texture\Lights_LOD0_nm.png
+
+newmtl misc2.001
+Ka 0.42 0.42 0.42
+Kd 0.42 0.42 0.42
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\misc2.dds
+
+newmtl vehicle_generic_smallspecmap
+Ka 0.21 0.21 0.21
+Kd 0.21 0.21 0.21
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\metal_detail.dds
+
+newmtl black.001
+Ka 0.12 0.12 0.12
+Kd 0.12 0.12 0.12
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\Col_White_D.DDS
+
+newmtl undercarriage
+Ka 0 0 0
+Kd 0 0 0
+Ks 1 1 1
+Ns 30
+illum 2
+map_Kd texture\engine_ao.dds
+
+newmtl Material_#37
+Ka 0 0 0
+Kd 0 0 0
+Ks 0 0 0
+Ns 1
+illum 2
+map_Kd texture\MIRROR_PLACEMENT.jpg
+
+newmtl Lights_LOD0.002
+Ka 0.21 0.21 0.21
+Kd 0.21 0.21 0.21
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\Lights_LOD0.dds
+
+newmtl vehicle_generic_glasswindows2.001
+Ka 0.42 0.42 0.42
+Kd 0.42 0.42 0.42
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\glass.dds
+
+newmtl Lights_LOD0
+Ka 0.42 0.42 0.42
+Kd 0.42 0.42 0.42
+Ks 0 0 0
+Ns 1
+illum 2
+map_Kd texture\Lights_LOD0.dds
+
+newmtl windows_int
+Ka 0.05087609 0.05087609 0.05087609
+Kd 0.8 0.8 0.8
+Ks 0.8 0.8 0.8
+Ns 10
+illum 2
+map_Kd texture\glass.dds
+
+newmtl sida_doors
+Ka 0.42 0.42 0.42
+Kd 0.42 0.42 0.42
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\leather_2.dds
+map_Ks texture\240Z_INT1.DDS
+bump texture\flat_nm.dds
+
+newmtl interior_lod0.002
+Ka 0.42 0.42 0.42
+Kd 0.42 0.42 0.42
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\interior_LOD0.dds
+
+newmtl 240Z_IN1
+Ka 0.42 0.42 0.42
+Kd 0.42 0.42 0.42
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\leather.dds
+map_Ks texture\240Z_INT.DDS
+bump texture\flat_N.dds
+
+newmtl SAYRX_PLATE
+Ka 0.32 0.32 0.32
+Kd 0.43 0.43 0.43
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\SAYRX2.dds
+bump texture\SAYRX2_NM.dds
+
+newmtl Material_#34
+Ka 0.32 0.32 0.32
+Kd 0.43 0.43 0.43
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\rembo.png
+
+newmtl caliper_240z
+Ka 0.32 0.32 0.32
+Kd 0.43 0.43 0.43
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\240z_CALIPER.DDS
+bump texture\flat_N.dds
+
+newmtl disk
+Ka 0.32 0.32 0.32
+Kd 0.43 0.43 0.43
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\DISK.png
+bump texture\DISK_NM.png
+
+newmtl 240Z_RIM
+Ka 0.32 0.32 0.32
+Kd 0.43 0.43 0.43
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\240Z_RIM.DDS
+bump texture\flat_N.dds
+
+newmtl Material_#25
+Ka 0.32 0.32 0.32
+Kd 0.43 0.43 0.43
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\Tyre_Base.dds
+bump texture\Tyre_Base_NM.dds
+
+newmtl Material_#49
+Ka 0.21 0.21 0.21
+Kd 0.21 0.21 0.21
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\plastic_spec.dds
+
+newmtl Material_#36
+Ka 0 0 0
+Kd 0 0 0
+Ks 0 0 0
+Ns 1
+illum 2
+map_Kd texture\MIRROR_PLACEMENT.jpg
+
+newmtl screw_55
+Ka 0.18 0.18 0.18
+Kd 0.2 0.2 0.2
+Ks 2.06 2.06 2.06
+Ns 105
+illum 2
+map_Kd texture\chrome.dds
+map_Ks texture\engine_ao.dds
+bump texture\flat_nm.dds
+
+newmtl screw_54
+Ka 0.18 0.18 0.18
+Kd 0.2 0.2 0.2
+Ks 2.06 2.06 2.06
+Ns 105
+illum 2
+map_Kd texture\weld.dds
+map_Ks texture\engine_ao.dds
+bump texture\flat_nm.dds
+
+newmtl screw_03
+Ka 0.3 0.3 0.3
+Kd 0.3 0.3 0.3
+Ks 5 5 5
+Ns 30
+illum 2
+map_Kd texture\rgbaffffff99.dds
+map_Ks texture\engine_ao.dds
+bump texture\flat_nm.dds
+
+newmtl screw_02
+Ka 0.3 0.3 0.3
+Kd 0.5 0.5 0.5
+Ks 0.1 0.1 0.1
+Ns 20
+illum 2
+map_Kd texture\weld_002_lcao_frame.dds
+bump texture\weld_002_nrml.dds
+
+newmtl screw_01
+Ka 0.1 0.1 0.1
+Kd 0.3 0.3 0.3
+Ks 5 5 5
+Ns 30
+illum 2
+map_Kd texture\rgba383838ff.dds
+map_Ks texture\engine_ao.dds
+bump texture\flat_nm.dds
+
+newmtl rotor_drilledCarbonCeramic_001
+Ka 0.18 0.18 0.18
+Kd 0.2 0.2 0.2
+Ks 2.06 2.06 2.06
+Ns 105
+illum 2
+map_Kd texture\rgbab6b6b6ff.dds
+map_Ks texture\enginebay_ao.dds
+bump texture\flat_nm.dds
+
+newmtl plastic_mgl
+Ka 0.6 0.6 0.6
+Kd 0.8 0.8 0.8
+Ks 1 1 1
+Ns 30
+illum 2
+map_Kd texture\metal_detail.dds
+map_Ks texture\engine_ao.dds
+bump texture\flat_nm.dds
+
+newmtl plastic_CH1_Custom
+Ka 0.3 0.3 0.3
+Kd 0.4 0.4 0.4
+Ks 0.2 0.2 0.2
+Ns 8
+illum 2
+map_Kd texture\zigzag_002_glos.dds
+bump texture\zigzag_002_nrml.dds
+
+newmtl painted_metal_smooth
+Ka 0.2 0.2 0.2
+Kd 0.6 0.6 0.6
+Ks 0.3 0.3 0.3
+Ns 30
+illum 2
+map_Kd texture\color_black.dds
+bump texture\flat_nm.dds
+
+newmtl painted_metal_RGH
+Ka 0.6 0.6 0.6
+Kd 0.8 0.8 0.8
+Ks 1 1 1
+Ns 30
+illum 2
+map_Kd texture\metal_detail.dds
+map_Ks texture\engine_ao.dds
+bump texture\flat_nm.dds
+
+newmtl mirrorleft
+Ka 0.4 0.4 0.4
+Kd 0.8 0.8 0.8
+Ks 5 5 5
+Ns 30
+illum 2
+map_Kd texture\rgba3459c9ff.dds
+map_Ks texture\engine_ao.dds
+bump texture\flat_nm.dds
+
+newmtl metal_titanium_tarnished
+Ka 0.4 0.4 0.4
+Kd 0.5 0.5 0.5
+Ks 1 1 1
+Ns 30
+illum 2
+map_Kd texture\titanium_tarnished.dds
+map_Ks texture\engine_ao.dds
+bump texture\flat_nm.dds
+
+newmtl metal_satin
+Ka 0.3 0.3 0.3
+Kd 0.3 0.3 0.3
+Ks 0.1 0.1 0.1
+Ns 20
+illum 2
+map_Kd texture\bmw_plate_001.dds
+bump texture\bmw_plate_001_nrml.dds
+
+newmtl metal_rgh
+Ka 0.2 0.2 0.2
+Kd 0.2 0.2 0.2
+Ks 1 1 1
+Ns 50
+illum 2
+map_Kd texture\noise_D.dds
+map_Ks texture\engine_ao.dds
+bump texture\flat_nm.dds
+
+newmtl metal_RGH_001
+Ka 0.4 0.4 0.4
+Kd 0.8 0.8 0.8
+Ks 1 1 1
+Ns 30
+illum 2
+map_Kd texture\titanium_tarnished.dds
+map_Ks texture\engine_ao.dds
+bump texture\flat_nm.dds
+
+newmtl metal_radiator
+Ka 0.18 0.18 0.18
+Kd 0.2 0.2 0.2
+Ks 2.06 2.06 2.06
+Ns 105
+illum 2
+map_Kd texture\chrome.dds
+map_Ks texture\engine_ao.dds
+bump texture\flat_nm.dds
+
+newmtl metal_anodized
+Ka 0.1 0.1 0.1
+Kd 0.3 0.3 0.3
+Ks 5 5 5
+Ns 30
+illum 2
+map_Kd texture\rgba383838ff.dds
+map_Ks texture\engine_ao.dds
+bump texture\flat_nm.dds
+
+newmtl keyHole_001
+Ka 0.5 0.5 0.5
+Kd 0.6 0.6 0.6
+Ks 0.05 0.05 0.05
+Ns 10
+illum 2
+map_Kd texture\rgba060606ff.dds
+
+newmtl grillebackground_innercooler_001
+Ka 0.1 0.1 0.1
+Kd 0.3 0.3 0.3
+Ks 5 5 5
+Ns 30
+illum 2
+map_Kd texture\rgba383838ff.dds
+map_Ks texture\engine_ao.dds
+bump texture\flat_nm.dds
+
+newmtl gls_windsheild
+Ka 0.2 0.2 0.2
+Kd 0.8 0.8 0.8
+Ks 0.2 0.2 0.2
+Ns 1
+illum 2
+map_Kd texture\color_black.dds
+
+newmtl gls_frosted
+Ka 0.18 0.18 0.18
+Kd 0.2 0.2 0.2
+Ks 2.06 2.06 2.06
+Ns 105
+illum 2
+map_Kd texture\rgba342048ff.dds
+map_Ks texture\engine_ao.dds
+bump texture\flat_nm.dds
+
+newmtl gascap_001
+Ka 0.1 0.1 0.1
+Kd 0.3 0.3 0.3
+Ks 1 1 1
+Ns 600
+illum 2
+map_Kd texture\anodized_metal.dds
+map_Ks texture\engine_ao.dds
+bump texture\flat_nm.dds
+
+newmtl chrome
+Ka 0.2 0.2 0.2
+Kd 0.5 0.5 0.5
+Ks 1 1 1
+Ns 30
+illum 2
+map_Kd texture\rgbaffffff99.dds
+map_Ks texture\engine_ao.dds
+bump texture\flat_nm.dds
+
+newmtl backfacingGeo
+Ka 0.4 0.4 0.4
+Kd 0.8 0.8 0.8
+Ks 5 5 5
+Ns 30
+illum 2
+map_Kd texture\rgba383838ff.dds
+map_Ks texture\engine_ao.dds
+bump texture\flat_nm.dds
+
+newmtl weatherstrip_001
+Ka 0.18 0.18 0.18
+Kd 0.2 0.2 0.2
+Ks 2.06 2.06 2.06
+Ns 105
+illum 2
+map_Kd texture\rgbaff0200ff.dds
+map_Ks texture\enginebay_ao.dds
+bump texture\flat_nm.dds
+
+newmtl sensor_001
+Ka 0.18 0.18 0.18
+Kd 0.2 0.2 0.2
+Ks 2.06 2.06 2.06
+Ns 105
+illum 2
+map_Kd texture\rgbaff0200ff.dds
+map_Ks texture\engine_ao.dds
+bump texture\flat_nm.dds
+
+newmtl screw_57
+Ka 0.18 0.18 0.18
+Kd 0.2 0.2 0.2
+Ks 2.06 2.06 2.06
+Ns 105
+illum 2
+map_Kd texture\chrome.dds
+map_Ks texture\enginebay_ao.dds
+bump texture\flat_nm.dds
+
+newmtl screw_52
+Ka 0.18 0.18 0.18
+Kd 0.2 0.2 0.2
+Ks 2.06 2.06 2.06
+Ns 105
+illum 2
+map_Kd texture\chrome.dds
+map_Ks texture\enginebay_ao.dds
+bump texture\flat_nm.dds
+
+newmtl screw_51
+Ka 0.18 0.18 0.18
+Kd 0.2 0.2 0.2
+Ks 2.06 2.06 2.06
+Ns 105
+illum 2
+map_Kd texture\chrome.dds
+map_Ks texture\enginebay_ao.dds
+bump texture\flat_nm.dds
+
+newmtl rubbertrim_3793FFFF
+Ka 0.2 0.2 0.2
+Kd 1.2 1.2 1.2
+Ks 0.06 0.06 0.06
+Ns 15
+illum 2
+map_Kd texture\color_black2.dds
+map_Ks texture\enginebay_ao.dds
+bump texture\flat_nm.dds
+
+newmtl rotor_drilled_001_010101FF
+Ka 0.18 0.18 0.18
+Kd 0.2 0.2 0.2
+Ks 2.06 2.06 2.06
+Ns 105
+illum 2
+map_Kd texture\color_black2.dds
+map_Ks texture\enginebay_ao.dds
+bump texture\flat_nm.dds
+
+newmtl rivet_001_FFFFFFFF
+Ka 0.2 0.2 0.2
+Kd 0.8 0.8 0.8
+Ks 0.2 0.2 0.2
+Ns 1
+illum 2
+map_Kd texture\rivet_012.dds
+bump texture\rivet_012_nrml.dds
+
+newmtl plastic_rgh_2F0000FF
+Ka 0.3 0.3 0.3
+Kd 0.25 0.25 0.25
+Ks 0.06 0.06 0.06
+Ns 15
+illum 2
+map_Kd texture\rgbaff0300ff.dds
+map_Ks texture\enginebay_ao.dds
+bump texture\flat_nm.dds
+
+newmtl metal_ClearCoat_women
+Ka 0.4 0.4 0.4
+Kd 0.5 0.5 0.5
+Ks 1 1 1
+Ns 30
+illum 2
+map_Kd texture\titanium_tarnished.dds
+map_Ks texture\engine_ao.dds
+bump texture\flat_nm.dds
+
+newmtl metal_CH1_Custom
+Ka 0.3 0.3 0.3
+Kd 0.5 0.5 0.5
+Ks 0.1 0.1 0.1
+Ns 20
+illum 2
+map_Kd texture\weld_002_lcao_intake.dds
+bump texture\weld_002_nrml.dds
+
+newmtl grille_001
+Ka 0.5 0.5 0.5
+Kd 0.6 0.6 0.6
+Ks 0.1 0.1 0.1
+Ns 20
+illum 2
+map_Kd texture\ptn_grilldiamond_033.dds
+bump texture\ptn_grilldiamond_033_nrml.dds
+
+newmtl grille_007_171717FF
+Ka 0.4 0.4 0.4
+Kd 0.3 0.3 0.3
+Ks 0.05 0.05 0.05
+Ns 4
+illum 2
+map_Kd texture\leather_new_002_gloss.dds
+bump texture\leather_new_002_nrml.dds
+
+newmtl gls_window
+Ka 0.1 0.1 0.1
+Kd 0.3 0.3 0.3
+Ks 5 5 5
+Ns 30
+illum 2
+map_Kd texture\rgba383838ff.dds
+map_Ks texture\engine_ao.dds
+bump texture\flat_nm.dds
+
+newmtl gls_edge
+Ka 0.2 0.2 0.2
+Kd 1.2 1.2 1.2
+Ks 0.06 0.06 0.06
+Ns 15
+illum 2
+map_Kd texture\chrome.dds
+map_Ks texture\enginebay_ao.dds
+bump texture\flat_nm.dds
+
+newmtl gls_clear_B6B6B6FF
+Ka 0.2 0.2 0.2
+Kd 1.2 1.2 1.2
+Ks 0.06 0.06 0.06
+Ns 15
+illum 2
+map_Kd texture\chrome.dds
+map_Ks texture\enginebay_ao.dds
+bump texture\flat_nm.dds
+
+newmtl frame
+Ka 0.4 0.4 0.4
+Kd 0.8 0.8 0.8
+Ks 5 5 5
+Ns 30
+illum 2
+map_Kd texture\rgba171717ff.dds
+map_Ks texture\engine_ao.dds
+bump texture\flat_nm.dds
+
+newmtl carbonfiber_005_0A17FFFF
+Ka 0.18 0.18 0.18
+Kd 0.2 0.2 0.2
+Ks 2.06 2.06 2.06
+Ns 105
+illum 2
+map_Kd texture\rgba0a17ffff.dds
+map_Ks texture\engine_ao.dds
+bump texture\flat_nm.dds
+
+newmtl screw_001
+Ka 0.4 0.4 0.4
+Kd 0.5 0.5 0.5
+Ks 1 1 1
+Ns 30
+illum 2
+map_Kd texture\rgbae8eaebff.dds
+map_Ks texture\engine_ao.dds
+bump texture\flat_nm.dds
+
+newmtl plastic_smooth
+Ka 0.2 0.2 0.2
+Kd 1.2 1.2 1.2
+Ks 0.06 0.06 0.06
+Ns 15
+illum 2
+map_Kd texture\color_black.dds
+map_Ks texture\enginebay_ao.dds
+bump texture\flat_nm.dds
+
+newmtl plastic_mgl002
+Ka 0.6 0.6 0.6
+Kd 0.8 0.8 0.8
+Ks 1 1 1
+Ns 30
+illum 2
+map_Kd texture\metal_detail.dds
+map_Ks texture\engine_ao.dds
+bump texture\flat_nm.dds
+
+newmtl plastic_CH1_Custom_diffuseMap
+Ka 0.4 0.4 0.4
+Kd 0.3 0.3 0.3
+Ks 0.05 0.05 0.05
+Ns 4
+illum 2
+map_Kd texture\leather_new_002_gloss.dds
+bump texture\leather_new_002_nrml.dds
+
+newmtl mirrorright
+Ka 0.5 0.5 0.5
+Kd 0.6 0.6 0.6
+Ks 0.05 0.05 0.05
+Ns 10
+illum 2
+map_Kd texture\color_black2.dds
+
+newmtl metal_smooth002
+Ka 0.1 0.1 0.1
+Kd 0.3 0.3 0.3
+Ks 5 5 5
+Ns 30
+illum 2
+map_Kd texture\rgba383838ff.dds
+map_Ks texture\engine_ao.dds
+bump texture\flat_nm.dds
+
+newmtl bumperFrame_radiator
+Ka 0.2 0.2 0.2
+Kd 0.6 0.6 0.6
+Ks 0.3 0.3 0.3
+Ns 30
+illum 2
+map_Kd texture\color_black2.dds
+bump texture\flat_nm.dds
+
+newmtl Intercooler_Mishimoto_ZLine
+Ka 0.21 0.21 0.21
+Kd 0.21 0.21 0.21
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\Intercooler_Mishimoto_ZLine_Albedo.png
+bump texture\Intercooler_Mishimoto_ZLine_GMAO.png
+
+newmtl Material_#6
+Ka 0.12 0.12 0.12
+Kd 0 0 0
+Ks 0 0 0
+Ns 1
+illum 2
+map_Kd texture\COLORE_Grigio.DDS
+
+newmtl interior_lod0.001
+Ka 0.42 0.42 0.42
+Kd 0.42 0.42 0.42
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\interior_LOD0.dds
+
+newmtl Material_#7
+Ka 0.6 0.6 0.6
+Kd 0.2 0.2 0.2
+Ks 0.05 0.05 0.05
+Ns 190
+illum 2
+map_Kd texture\interior_LOD0.png
+
+newmtl 240Z_INT1
+Ka 0.42 0.42 0.42
+Kd 0.42 0.42 0.42
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\leather_1.dds
+map_Ks texture\240Z_INT1.DDS
+bump texture\flat_N.dds
+
+newmtl dinghyblack.003
+Ka 0.12 0.12 0.12
+Kd 0.12 0.12 0.12
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\COLORE_Grigio.DDS
+
+newmtl Emzone_Salonas3.003
+Ka 0.12 0.12 0.12
+Kd 0.12 0.12 0.12
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\COLORE_Grigio.DDS
+
+newmtl vehicle_generic_smallspecmap_[SECONDARY].001
+Ka 0.05087609 0.05087609 0.05087609
+Kd 0.8 0.8 0.8
+Ks 0.8 0.8 0.8
+Ns 10
+illum 2
+map_Kd texture\vapor_grad_trans.dds
+
+newmtl black.012
+Ka 0.12 0.12 0.12
+Kd 0.12 0.12 0.12
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\COLORE_Grigio.DDS
+
+newmtl Alcantra_Steer
+Ka 0.21 0.21 0.21
+Kd 0.21 0.21 0.21
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\alcnt.dds
+bump texture\alcnt_nm.dds
+
+newmtl sliver.002
+Ka 0.12 0.12 0.12
+Kd 0.12 0.12 0.12
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\sliver.dds
+
+newmtl black.020
+Ka 0.12 0.12 0.12
+Kd 0.12 0.12 0.12
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\COLORE_Grigio.DDS
+
+newmtl vehicle_generic_smallspecmap.002
+Ka 0.42 0.42 0.42
+Kd 0.42 0.42 0.42
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\spec_3.dds
+
+newmtl sea_green_t.001
+Ka 0.42 0.42 0.42
+Kd 0.42 0.42 0.42
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\sea_green_t.dds
+
+newmtl vapor_grad_trans.001
+Ka 0.42 0.42 0.42
+Kd 0.42 0.42 0.42
+Ks 1 1 1
+Ns 190
+illum 2
+map_Kd texture\vapor_grad_trans.dds
+
+newmtl Material_#3032
+Ka 0.21 0.21 0.21
+Kd 0.21 0.21 0.21
+Ks 0 0 0
+Ns 1
+illum 2
+map_Kd texture\sea_green_t.dds
+
+newmtl Needles_Clear
+Ka 0.21 0.21 0.21
+Kd 0.21 0.21 0.21
+Ks 0 0 0
+Ns 1
+illum 2
+map_Kd texture\sea_green_t.dds
+
+newmtl 14_-_Polished_Aluminum
+Ka 0 0 0
+Kd 0 0 0
+Ks 0 0 0
+Ns 1
+illum 2
+map_Kd texture\Col_White_D.DDS
+
+newmtl sportcomp2_main
+Ka 0.4 0.4 0.4
+Kd 0.5 0.5 0.5
+Ks 1 1 1
+Ns 350
+illum 2
+map_Kd texture\interior_metal_paint.dds
+map_Ks texture\sportcomp2_main.dds
+bump texture\flat_nm.dds
+
+newmtl sportcomp2_misc
+Ka 0.35 0.35 0.35
+Kd 0.2 0.2 0.2
+Ks 0.9 0.9 0.9
+Ns 200
+illum 2
+map_Kd texture\sportcomp2_misc.dds
+map_Ks texture\sportcomp2_misc_ao.dds
+bump texture\flat_nm.dds
+
+newmtl sportcomp2_emmi
+Ka 0.5 0.5 0.5
+Kd 0.5 0.5 0.5
+Ks 1 1 1
+Ns 1000
+illum 2
+map_Kd texture\sportcomp2_main_Number.dds
+
+newmtl gaugeglass
+Ka 0.4 0.4 0.4
+Kd 0.1 0.1 0.1
+Ks 5 5 5
+Ns 430
+illum 2
+map_Kd texture\tachometer_glass.dds
+
+newmtl sportcomp2_light
+Ka 0.35 0.35 0.35
+Kd 0.2 0.2 0.2
+Ks 0.9 0.9 0.9
+Ns 800
+illum 2
+map_Kd texture\sportcomp2_light.dds
+
+newmtl sportcomp2_wire
+Ka 0.35 0.35 0.35
+Kd 0.2 0.2 0.2
+Ks 0.2 0.2 0.2
+Ns 10
+illum 2
+map_Kd texture\sportcomp2_wire.dds
+map_Ks texture\sportcomp2_wire_ao.dds
+bump texture\m4_Flat_NM.dds
+
+newmtl sportcomp2_shiftlight
+Ka 0.35 0.35 0.35
+Kd 0.2 0.2 0.2
+Ks 0.9 0.9 0.9
+Ns 800
+illum 2
+map_Kd texture\shift_light_color.dds
+map_Ks texture\sportcomp2_misc.dds
+bump texture\flat_nm.dds
+
