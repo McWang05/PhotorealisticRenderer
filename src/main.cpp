@@ -18,7 +18,7 @@
 #include <unordered_map>
 #include <limits>
 
-// ==================== ORBIT CAMERA STATE ====================
+// ==================== CAMERA STATE (ORBIT & INTERIOR FREE-LOOK) ====================
 int g_scrWidth = 1280;
 int g_scrHeight = 720;
 
@@ -26,15 +26,55 @@ float camYaw = 90.0f;           // Horizontal angle (degrees)
 float camPitch = 20.0f;         // Vertical angle (degrees)
 float camRadius = 5.4f;         // Distance from car center
 float g_defaultCamRadius = 5.4f;
+float g_defaultTargetY = 0.55f;
 glm::vec3 camTarget(0.0f, 0.0f, 0.0f);
 
+bool g_freeCam = false;
+glm::vec3 freeCamPos(0.0f, 0.85f, 0.0f);
+float freeYaw = -90.0f;
+float freePitch = -8.0f;
+glm::vec3 g_interiorLocalPos(0.0f, 0.85f, 0.25f);
+glm::vec3 g_interiorLocalForward(0.0f, -0.12f, -1.0f);
+
 bool isDragging = false;
+bool isPanning = false;
 double lastMouseX = 0.0, lastMouseY = 0.0;
 bool autoRotate = true;
 float carAngle = 0.0f;
 
 int g_paintPreset = 0; // 0=default, 1=Guards Red, 2=Shark Blue, 3=GT Silver, 4=Acid Green
-bool g_enableDetailMaps = true;
+bool g_enableDetailMaps = false;
+
+glm::vec3 computeOrbitCameraPos()
+{
+    float yawRad = glm::radians(camYaw);
+    float pitchRad = glm::radians(camPitch);
+    return glm::vec3(
+        camTarget.x + camRadius * std::cos(pitchRad) * std::cos(yawRad),
+        camTarget.y + camRadius * std::sin(pitchRad),
+        camTarget.z + camRadius * std::cos(pitchRad) * std::sin(yawRad));
+}
+
+glm::vec3 computeFreeCamForward()
+{
+    float yawRad = glm::radians(freeYaw);
+    float pitchRad = glm::radians(freePitch);
+    return glm::normalize(glm::vec3(
+        std::cos(pitchRad) * std::cos(yawRad),
+        std::sin(pitchRad),
+        std::cos(pitchRad) * std::sin(yawRad)));
+}
+
+void enterInteriorCamera()
+{
+    glm::mat3 carRot = glm::mat3(glm::rotate(glm::mat4(1.0f), carAngle, glm::vec3(0.0f, 1.0f, 0.0f)));
+    freeCamPos = carRot * g_interiorLocalPos;
+    glm::vec3 worldFwd = glm::normalize(carRot * g_interiorLocalForward);
+    freePitch = glm::degrees(std::asin(std::clamp(worldFwd.y, -0.99f, 0.99f)));
+    freeYaw = glm::degrees(std::atan2(worldFwd.z, worldFwd.x));
+    g_freeCam = true;
+    autoRotate = false;
+}
 
 void framebuffer_size_callback(GLFWwindow *window, int width, int height)
 {
@@ -47,21 +87,21 @@ void mouse_button_callback(GLFWwindow *window, int button, int action, int mods)
 {
     if (button == GLFW_MOUSE_BUTTON_LEFT)
     {
-        if (action == GLFW_PRESS)
-        {
-            isDragging = true;
+        isDragging = (action == GLFW_PRESS);
+        if (isDragging)
             glfwGetCursorPos(window, &lastMouseX, &lastMouseY);
-        }
-        else if (action == GLFW_RELEASE)
-        {
-            isDragging = false;
-        }
+    }
+    else if (button == GLFW_MOUSE_BUTTON_RIGHT || button == GLFW_MOUSE_BUTTON_MIDDLE)
+    {
+        isPanning = (action == GLFW_PRESS);
+        if (isPanning)
+            glfwGetCursorPos(window, &lastMouseX, &lastMouseY);
     }
 }
 
 void cursor_pos_callback(GLFWwindow *window, double xpos, double ypos)
 {
-    if (!isDragging)
+    if (!isDragging && !isPanning)
         return;
 
     float dx = static_cast<float>(xpos - lastMouseX);
@@ -69,14 +109,51 @@ void cursor_pos_callback(GLFWwindow *window, double xpos, double ypos)
     lastMouseX = xpos;
     lastMouseY = ypos;
 
-    const float sensitivity = 0.3f;
-    camYaw += dx * sensitivity;
-    camPitch = std::clamp(camPitch + dy * sensitivity, 3.0f, 85.0f);
+    if (g_freeCam)
+    {
+        if (isDragging)
+        {
+            const float lookSensitivity = 0.22f;
+            freeYaw += dx * lookSensitivity;
+            freePitch = std::clamp(freePitch - dy * lookSensitivity, -85.0f, 85.0f);
+        }
+        else if (isPanning)
+        {
+            glm::vec3 fwd = computeFreeCamForward();
+            glm::vec3 right = glm::normalize(glm::cross(fwd, glm::vec3(0.0f, 1.0f, 0.0f)));
+            glm::vec3 up = glm::normalize(glm::cross(right, fwd));
+            freeCamPos += (-right * dx + up * dy) * 0.0025f;
+        }
+        return;
+    }
+
+    if (isDragging)
+    {
+        const float sensitivity = 0.3f;
+        camYaw += dx * sensitivity;
+        camPitch = std::clamp(camPitch + dy * sensitivity, -60.0f, 85.0f);
+    }
+    else if (isPanning)
+    {
+        glm::vec3 camPos = computeOrbitCameraPos();
+        glm::vec3 fwd = glm::normalize(camTarget - camPos);
+        glm::vec3 right = glm::normalize(glm::cross(fwd, glm::vec3(0.0f, 1.0f, 0.0f)));
+        glm::vec3 up = glm::normalize(glm::cross(right, fwd));
+        float panScale = std::max(0.0008f, camRadius * 0.0018f);
+        camTarget += (-right * dx + up * dy) * panScale;
+    }
 }
 
 void scroll_callback(GLFWwindow *window, double xoffset, double yoffset)
 {
-    camRadius = std::clamp(camRadius - static_cast<float>(yoffset) * 0.45f, 1.5f, 20.0f);
+    if (g_freeCam)
+    {
+        freeCamPos += computeFreeCamForward() * static_cast<float>(yoffset) * 0.25f;
+        return;
+    }
+
+    float step = std::max(0.08f, camRadius * 0.14f);
+    camRadius = std::clamp(camRadius - static_cast<float>(yoffset) * step, 0.15f, 20.0f);
 }
 
 void key_callback(GLFWwindow *window, int key, int scancode, int action, int mods)
@@ -90,10 +167,32 @@ void key_callback(GLFWwindow *window, int key, int scancode, int action, int mod
         autoRotate = !autoRotate;
     else if (key == GLFW_KEY_R)
     {
+        g_freeCam = false;
         camYaw = 90.0f;
         camPitch = 20.0f;
         camRadius = g_defaultCamRadius;
+        camTarget = glm::vec3(0.0f, g_defaultTargetY, 0.0f);
         carAngle = 0.0f;
+    }
+    else if (key == GLFW_KEY_C)
+    {
+        if (!g_freeCam)
+        {
+            glm::vec3 camPos = computeOrbitCameraPos();
+            glm::vec3 dir = glm::normalize(camTarget - camPos);
+            freeCamPos = camPos;
+            freePitch = glm::degrees(std::asin(std::clamp(dir.y, -0.99f, 0.99f)));
+            freeYaw = glm::degrees(std::atan2(dir.z, dir.x));
+            g_freeCam = true;
+        }
+        else
+        {
+            g_freeCam = false;
+        }
+    }
+    else if (key == GLFW_KEY_I)
+    {
+        enterInteriorCamera();
     }
     else if (key >= GLFW_KEY_1 && key <= GLFW_KEY_5)
     {
@@ -154,6 +253,7 @@ uniform int hasRoughnessMap;
 uniform float normalStrength;
 uniform int flipNormalY;
 uniform int roughnessIsGloss;
+uniform int alphaCutout;
 
 // Automotive Extensions
 uniform float clearcoat;
@@ -165,6 +265,7 @@ uniform int isGlass;
 uniform samplerCube irradianceMap;
 uniform samplerCube prefilterMap;
 uniform sampler2D brdfLUT;
+uniform float iblExposure;
 
 // Planar Mirror
 uniform sampler2D mirrorMap;
@@ -263,7 +364,7 @@ void main() {
             mirrorColor *= vec3(0.86, 0.91, 0.89);
         } else {
             // Fallback to studio IBL reflection when planar pass is skipped
-            vec3 envRefl = textureLod(prefilterMap, R, 0.0).rgb;
+            vec3 envRefl = textureLod(prefilterMap, R, 0.0).rgb * iblExposure;
             envRefl = ACESFilm(envRefl * vec3(0.86, 0.91, 0.89));
             mirrorColor = pow(envRefl, vec3(1.0 / 2.2));
         }
@@ -300,7 +401,7 @@ void main() {
             directSpec += ((D * G * F_dir) / (4.0 * NdotV * NdotL + 0.0001)) * radiance * NdotL;
         }
 
-        vec3 color = mix(refractColor, reflectColor, F_glass.r) + directSpec;
+        vec3 color = mix(refractColor, reflectColor, F_glass.r) * iblExposure + directSpec;
 
         // Tone mapping + gamma
         color = ACESFilm(color);
@@ -316,7 +417,7 @@ void main() {
     vec3 baseAlbedo = albedo;
     if (hasAlbedoMap == 1) {
         vec4 texSample = texture(albedoMap, TexCoords);
-        if (texSample.a < 0.1) discard;
+        if (alphaCutout == 1 && texSample.a < 0.1) discard;
         baseAlbedo *= texSample.rgb;
     }
 
@@ -382,7 +483,7 @@ void main() {
     vec2 ccBrdf = texture(brdfLUT, vec2(NdotV_cc, clearcoatRoughness)).rg;
     vec3 ccSpecIBL = clearcoat * ccPrefiltered * (F_cc_ibl * ccBrdf.x + ccBrdf.y);
 
-    vec3 ambient = baseAmbient * (1.0 - F_cc_ibl * clearcoat) + ccSpecIBL * ao;
+    vec3 ambient = (baseAmbient * (1.0 - F_cc_ibl * clearcoat) + ccSpecIBL * ao) * iblExposure;
     vec3 color = ambient + Lo + emissive;
 
     // 4. HDR Tone Mapping and Gamma Correction
@@ -708,6 +809,7 @@ struct Material
     float normalStrength = 1.0f;
     bool flipNormalY = true;
     bool roughnessIsGloss = false;
+    bool alphaCutout = true;
 };
 
 struct ModelBounds
@@ -915,6 +1017,7 @@ std::unordered_map<std::string, std::string> g_materialOverrides = {
     {"ext_plastic_gloss", "gloss_black"},
     {"int_plastic_gloss", "gloss_black"},
     {"int_chrome_black", "dark_chrome"},
+    {"ext_rim_chrome", "chrome"},
     {"ext_rim_plastic", "trim"},
     {"int_carpet", "trim"},
     {"int_fabric", "trim"},
@@ -1000,7 +1103,8 @@ Material classifyMaterial(aiMaterial *aiMat, const std::string &modelDir, unsign
     {
         mat.albedo = glm::vec3(0.022f, 0.022f, 0.025f);
         mat.metallic = 0.0f;
-        mat.roughness = 0.82f;
+        mat.roughness = 0.72f;
+        mat.alphaCutout = false;
     }
     else if (tag == "caliper")
     {
@@ -1015,14 +1119,15 @@ Material classifyMaterial(aiMaterial *aiMat, const std::string &modelDir, unsign
         mat.albedo = glm::vec3(0.55f, 0.56f, 0.58f);
         mat.metallic = 0.92f;
         mat.roughness = 0.34f;
+        mat.alphaCutout = false;
     }
     else if (tag == "rim")
     {
-        mat.albedo = glm::vec3(0.28f, 0.29f, 0.32f);
+        mat.albedo = glm::vec3(0.34f, 0.35f, 0.38f);
         mat.metallic = 0.90f;
-        mat.roughness = 0.24f;
-        mat.clearcoat = 0.4f;
-        mat.clearcoatRough = 0.08f;
+        mat.roughness = 0.22f;
+        mat.clearcoat = 0.45f;
+        mat.clearcoatRough = 0.06f;
     }
     else if (tag == "chrome")
     {
@@ -1032,11 +1137,11 @@ Material classifyMaterial(aiMaterial *aiMat, const std::string &modelDir, unsign
     }
     else if (tag == "carbon")
     {
-        mat.albedo = glm::vec3(0.035f, 0.035f, 0.04f);
-        mat.metallic = 0.12f;
-        mat.roughness = 0.32f;
+        mat.albedo = glm::vec3(0.045f, 0.045f, 0.05f);
+        mat.metallic = 0.08f;
+        mat.roughness = 0.28f;
         mat.clearcoat = 0.95f;
-        mat.clearcoatRough = 0.05f;
+        mat.clearcoatRough = 0.04f;
     }
     else if (tag == "paint")
     {
@@ -1052,6 +1157,8 @@ Material classifyMaterial(aiMaterial *aiMat, const std::string &modelDir, unsign
         mat.albedo = glm::vec3(0.035f, 0.035f, 0.038f);
         mat.metallic = 0.04f;
         mat.roughness = 0.58f;
+        if (containsAny(lower, {"leather"}))
+            mat.alphaCutout = false;
     }
     else if (tag == "gloss_black")
     {
@@ -1089,22 +1196,30 @@ Material classifyMaterial(aiMaterial *aiMat, const std::string &modelDir, unsign
         mat.roughness = 0.42f;
     }
 
+    auto isUtilityTex = [](const char *rawPath, bool skipFlatNormal = false)
+    {
+        std::string lowerPath = toLower(rawPath);
+        if (containsAny(lowerPath, {"null.", "_ao.", "_ao_", "metal_detail"}))
+            return true;
+        return skipFlatNormal && containsAny(lowerPath, {"flat_nm."});
+    };
+
     aiString texPath;
     if (!mat.isMirror)
     {
         if (aiMat->GetTexture(aiTextureType_DIFFUSE, 0, &texPath) == AI_SUCCESS ||
             aiMat->GetTexture(aiTextureType_BASE_COLOR, 0, &texPath) == AI_SUCCESS)
         {
-            std::string texLower = toLower(texPath.C_Str());
-            bool isUtilityTex = containsAny(texLower, {"null.", "_ao.", "metal_detail"});
-            if (!isUtilityTex)
+            if (!isUtilityTex(texPath.C_Str()))
             {
                 mat.albedoMap = loadTexture2D(texPath.C_Str(), modelDir, true);
                 if (mat.albedoMap != 0 && !mat.isGlass && !mat.isPaint)
                 {
                     if (tag == "carbon")
-                        mat.albedo = glm::vec3(0.10f, 0.10f, 0.11f);
-                    else if (tag == "trim" || tag == "rubber" || tag == "gloss_black")
+                        mat.albedo = glm::vec3(1.25f, 1.25f, 1.30f);
+                    else if (tag == "rubber")
+                        mat.albedo = glm::vec3(1.15f, 1.15f, 1.20f);
+                    else if (tag == "trim" || tag == "gloss_black")
                         mat.albedo = glm::vec3(0.12f, 0.12f, 0.13f);
                     else
                         mat.albedo = glm::vec3(1.0f);
@@ -1114,7 +1229,7 @@ Material classifyMaterial(aiMaterial *aiMat, const std::string &modelDir, unsign
     }
 
     if (tag == "carbon")
-        mat.normalStrength = 0.85f;
+        mat.normalStrength = 0.50f;
     else if (tag == "rubber")
         mat.normalStrength = 1.00f;
     else if (tag == "rotor")
@@ -1130,22 +1245,28 @@ Material classifyMaterial(aiMaterial *aiMat, const std::string &modelDir, unsign
         if (aiMat->GetTexture(aiTextureType_NORMALS, 0, &normPath) == AI_SUCCESS ||
             aiMat->GetTexture(aiTextureType_HEIGHT, 0, &normPath) == AI_SUCCESS)
         {
-            std::string nLower = toLower(normPath.C_Str());
-            if (!containsAny(nLower, {"null."}))
+            if (!isUtilityTex(normPath.C_Str(), true))
                 mat.normalMap = loadTexture2D(normPath.C_Str(), modelDir, false);
         }
 
         aiString roughPath;
         if (aiMat->GetTexture(aiTextureType_DIFFUSE_ROUGHNESS, 0, &roughPath) == AI_SUCCESS)
         {
-            mat.roughnessMap = loadTexture2D(roughPath.C_Str(), modelDir, false);
-            mat.roughnessIsGloss = false;
+            if (!isUtilityTex(roughPath.C_Str()))
+            {
+                mat.roughnessMap = loadTexture2D(roughPath.C_Str(), modelDir, false);
+                mat.roughnessIsGloss = false;
+            }
         }
         else if (aiMat->GetTexture(aiTextureType_SHININESS, 0, &roughPath) == AI_SUCCESS ||
                  aiMat->GetTexture(aiTextureType_SPECULAR, 0, &roughPath) == AI_SUCCESS)
         {
-            mat.roughnessMap = loadTexture2D(roughPath.C_Str(), modelDir, false);
-            mat.roughnessIsGloss = true;
+            // Ignore Assetto Corsa baked AO atlases mapped to map_Ks (e.g., EXT_RIM_AO, EXT_AO)
+            if (!isUtilityTex(roughPath.C_Str()))
+            {
+                mat.roughnessMap = loadTexture2D(roughPath.C_Str(), modelDir, false);
+                mat.roughnessIsGloss = true;
+            }
         }
 
         if (texPath.length > 0)
@@ -1609,9 +1730,32 @@ int main()
         std::cout << "Failed to load 3D model!" << std::endl;
         return -1;
     }
-    camTarget = glm::vec3(0.0f, carBounds.height * 0.42f, 0.0f);
+    g_defaultTargetY = carBounds.height * 0.42f;
+    camTarget = glm::vec3(0.0f, g_defaultTargetY, 0.0f);
     camRadius = std::max(carBounds.radius * 2.2f, 3.5f);
     g_defaultCamRadius = camRadius;
+
+    // Anchor interior cabin preset behind the center rearview mirror (or fallback to cabin center)
+    g_interiorLocalPos = glm::vec3(0.0f, carBounds.height * 0.68f, 0.0f);
+    g_interiorLocalForward = glm::normalize(glm::vec3(0.0f, -0.12f, 1.0f));
+    for (const auto &m : carMeshes)
+    {
+        if (m.mat.isMirror && (m.mirrorSlot == 2 || m.mirrorSlot == 0))
+        {
+            glm::vec3 hNorm(m.mirrorNormal.x, 0.0f, m.mirrorNormal.z);
+            if (glm::length(hNorm) > 0.1f)
+            {
+                hNorm = glm::normalize(hNorm);
+                if (m.mirrorSlot == 2)
+                {
+                    g_interiorLocalPos = m.mirrorCenter + hNorm * 0.48f + glm::vec3(0.0f, -0.22f, 0.0f);
+                    g_interiorLocalForward = glm::normalize(-hNorm + glm::vec3(0.0f, -0.15f, 0.0f));
+                    break;
+                }
+                g_interiorLocalForward = glm::normalize(-hNorm + glm::vec3(0.0f, -0.12f, 0.0f));
+            }
+        }
+    }
 
     // Load 3D Showroom Environment
     std::vector<Mesh> showroomMeshes;
@@ -1783,6 +1927,7 @@ int main()
     glUniform1i(glGetUniformLocation(shaderProgram, "mirrorMap"), 4);
     glUniform1i(glGetUniformLocation(shaderProgram, "normalMap"), 5);
     glUniform1i(glGetUniformLocation(shaderProgram, "roughnessMap"), 6);
+    glUniform1f(glGetUniformLocation(shaderProgram, "iblExposure"), 0.50f);
 
     glUseProgram(groundShader);
     glUniform1i(glGetUniformLocation(groundShader, "shadowMap"), 0);
@@ -1847,29 +1992,64 @@ int main()
     }
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
+    std::cout << "[Controls] LMB Drag: Orbit/Look | RMB Drag: Pan | Scroll: Zoom/Step | "
+              << "WASD+Q/E (+Shift): Move | I: Interior View | C: Toggle Free-Cam | "
+              << "Space: Auto-Rotate | R: Reset | 1-5: Paint | M: Detail Maps" << std::endl;
+
     float lastFrameTime = static_cast<float>(glfwGetTime());
 
     // ==================== RENDER LOOP ====================
     while (!glfwWindowShouldClose(window))
     {
         float currentTime = static_cast<float>(glfwGetTime());
-        float deltaTime = currentTime - lastFrameTime;
+        float deltaTime = std::min(currentTime - lastFrameTime, 0.1f);
         lastFrameTime = currentTime;
 
         if (autoRotate)
             carAngle += deltaTime * 0.4f;
 
-        // Compute camera position from spherical coordinates
-        float yawRad = glm::radians(camYaw);
-        float pitchRad = glm::radians(camPitch);
-        glm::vec3 cameraPos(
-            camTarget.x + camRadius * std::cos(pitchRad) * std::cos(yawRad),
-            camTarget.y + camRadius * std::sin(pitchRad),
-            camTarget.z + camRadius * std::cos(pitchRad) * std::sin(yawRad));
+        bool fastMove = (glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS ||
+                         glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) == GLFW_PRESS);
+        float moveStep = (fastMove ? 3.2f : 1.1f) * deltaTime;
+
+        glm::vec3 cameraPos;
+        glm::mat4 view;
+        if (g_freeCam)
+        {
+            glm::vec3 fwd = computeFreeCamForward();
+            glm::vec3 right = glm::normalize(glm::cross(fwd, glm::vec3(0.0f, 1.0f, 0.0f)));
+            if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) freeCamPos += fwd * moveStep;
+            if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS) freeCamPos -= fwd * moveStep;
+            if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS) freeCamPos += right * moveStep;
+            if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS) freeCamPos -= right * moveStep;
+            if (glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS) freeCamPos.y += moveStep;
+            if (glfwGetKey(window, GLFW_KEY_Q) == GLFW_PRESS) freeCamPos.y -= moveStep;
+
+            cameraPos = freeCamPos;
+            view = glm::lookAt(freeCamPos, freeCamPos + fwd, glm::vec3(0.0f, 1.0f, 0.0f));
+        }
+        else
+        {
+            glm::vec3 prePos = computeOrbitCameraPos();
+            glm::vec3 fwd = glm::normalize(camTarget - prePos);
+            glm::vec3 horizFwd(fwd.x, 0.0f, fwd.z);
+            if (glm::length(horizFwd) > 0.001f)
+                horizFwd = glm::normalize(horizFwd);
+            glm::vec3 right = glm::normalize(glm::cross(fwd, glm::vec3(0.0f, 1.0f, 0.0f)));
+
+            if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) camTarget += horizFwd * moveStep;
+            if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS) camTarget -= horizFwd * moveStep;
+            if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS) camTarget += right * moveStep;
+            if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS) camTarget -= right * moveStep;
+            if (glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS) camTarget.y += moveStep;
+            if (glfwGetKey(window, GLFW_KEY_Q) == GLFW_PRESS) camTarget.y -= moveStep;
+
+            cameraPos = computeOrbitCameraPos();
+            view = glm::lookAt(cameraPos, camTarget, glm::vec3(0.0f, 1.0f, 0.0f));
+        }
 
         float aspect = (g_scrHeight > 0) ? static_cast<float>(g_scrWidth) / static_cast<float>(g_scrHeight) : 16.0f / 9.0f;
-        glm::mat4 projection = glm::perspective(glm::radians(45.0f), aspect, 0.1f, 300.0f);
-        glm::mat4 view = glm::lookAt(cameraPos, camTarget, glm::vec3(0.0f, 1.0f, 0.0f));
+        glm::mat4 projection = glm::perspective(glm::radians(45.0f), aspect, 0.03f, 300.0f);
         glm::mat4 model = glm::rotate(glm::mat4(1.0f), carAngle, glm::vec3(0.0f, 1.0f, 0.0f));
 
         float showroomYOffset = 0.0f;
@@ -1932,6 +2112,7 @@ int main()
             glUniform1f(glGetUniformLocation(shaderProgram, "normalStrength"), mesh.mat.normalStrength);
             glUniform1i(glGetUniformLocation(shaderProgram, "flipNormalY"), mesh.mat.flipNormalY ? 1 : 0);
             glUniform1i(glGetUniformLocation(shaderProgram, "roughnessIsGloss"), mesh.mat.roughnessIsGloss ? 1 : 0);
+            glUniform1i(glGetUniformLocation(shaderProgram, "alphaCutout"), mesh.mat.alphaCutout ? 1 : 0);
 
             bool bindMirror = mesh.mat.isMirror && mesh.mirrorSlot >= 0 && mirrorRendered[mesh.mirrorSlot];
             glUniform1i(glGetUniformLocation(shaderProgram, "hasMirrorMap"), bindMirror ? 1 : 0);
@@ -1970,12 +2151,12 @@ int main()
             glm::vec3( 0.0f, 2.2f,  5.5f),
             glm::vec3( 0.0f, 2.2f, -5.5f)};
         glm::vec3 lightColors[6] = {
-            glm::vec3(85.0f, 83.0f, 80.0f),
-            glm::vec3(85.0f, 83.0f, 80.0f),
-            glm::vec3(85.0f, 83.0f, 80.0f),
-            glm::vec3(85.0f, 83.0f, 80.0f),
-            glm::vec3(50.0f, 52.0f, 56.0f),
-            glm::vec3(50.0f, 48.0f, 46.0f)};
+            glm::vec3(34.0f, 33.0f, 32.0f),
+            glm::vec3(34.0f, 33.0f, 32.0f),
+            glm::vec3(34.0f, 33.0f, 32.0f),
+            glm::vec3(34.0f, 33.0f, 32.0f),
+            glm::vec3(20.0f, 21.0f, 23.0f),
+            glm::vec3(20.0f, 19.0f, 18.0f)};
 
         glm::vec3 shadowLightPos(1.5f, 5.5f, 2.0f);
         float orthoExtent = std::max(carBounds.radius * 1.5f, 3.0f);
