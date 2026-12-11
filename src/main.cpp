@@ -1688,8 +1688,44 @@ glm::mat4 makeReflectionMatrix(const glm::vec3 &P, const glm::vec3 &N)
     return m;
 }
 
+std::string resolveAssetPath(const std::string &relPath, const char *argv0)
+{
+    namespace fs = std::filesystem;
+    std::error_code ec;
+
+    std::vector<fs::path> roots;
+    auto addAncestors = [&](fs::path p)
+    {
+        for (int i = 0; i < 4 && !p.empty(); ++i)
+        {
+            roots.push_back(p);
+            if (!p.has_parent_path() || p == p.parent_path())
+                break;
+            p = p.parent_path();
+        }
+    };
+
+    addAncestors(fs::current_path(ec));
+    if (argv0 && argv0[0] != '\0')
+    {
+        fs::path exePath = fs::weakly_canonical(fs::path(argv0), ec);
+        if (exePath.empty())
+            exePath = fs::path(argv0);
+        if (exePath.has_parent_path())
+            addAncestors(exePath.parent_path());
+    }
+
+    for (const auto &root : roots)
+    {
+        fs::path candidate = root / relPath;
+        if (fs::exists(candidate, ec) && fs::is_regular_file(candidate, ec))
+            return fs::weakly_canonical(candidate, ec).string();
+    }
+    return relPath;
+}
+
 // ==================== MAIN ====================
-int main()
+int main(int argc, char **argv)
 {
     glfwInit();
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
@@ -1725,7 +1761,9 @@ int main()
     // Load 3D Car Model
     std::vector<Mesh> carMeshes;
     ModelBounds carBounds;
-    if (!loadModel("D:/PhotorealisticRenderer/assets/models/nohesi_porsche_gt3rs_vlct/template.obj", carMeshes, carBounds))
+    const char *exeArg = (argc > 0) ? argv[0] : nullptr;
+    std::string carModelPath = resolveAssetPath("assets/models/nohesi_porsche_gt3rs_vlct/template.obj", exeArg);
+    if (!loadModel(carModelPath, carMeshes, carBounds))
     {
         std::cout << "Failed to load 3D model!" << std::endl;
         return -1;
@@ -1760,8 +1798,9 @@ int main()
     // Load 3D Showroom Environment
     std::vector<Mesh> showroomMeshes;
     ModelBounds showroomBounds;
+    std::string showroomModelPath = resolveAssetPath("assets/Showroom/showroom.fbx", exeArg);
     bool hasShowroom = loadModel(
-        "D:/PhotorealisticRenderer/assets/Showroom/showroom.fbx",
+        showroomModelPath,
         showroomMeshes, showroomBounds, false, true);
 
     std::cout << "[Showroom] Loaded=" << (hasShowroom ? "YES" : "NO")

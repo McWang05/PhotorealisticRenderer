@@ -35,7 +35,7 @@ PhotorealisticRenderer/
     └── Showroom/           # 3D showroom environment (showroom.fbx)
 ```
 
-> **Note:** Model and showroom paths in `src/main.cpp` currently point to `D:/PhotorealisticRenderer/assets/...`. Update those paths if your clone lives in a different directory.
+> **Note:** Asset paths are resolved relative to the current working directory and executable location (searching up parent folders for `assets/`), so you can run the binary from the repo root or `build/` folder without hardcoded drive paths.
 
 ## Building & Running
 
